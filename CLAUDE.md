@@ -11,7 +11,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - Copias: fichero cifrado exportable; el usuario lo pasa entre dispositivos a mano.
 
 ## Método
-- Una rama por versión (`vX.Y-nombre`); no se trabaja en `main`.
+- Una rama por versión (`vX.Y-nombre`). Al terminar la versión (pruebas en verde y lista de cierre), Claude fusiona la rama en `main` y la sube: Cloudflare publica `main` automáticamente. Decisión del usuario, 31-10-2026.
 - Tickets B-nnn en el backlog (docs/). Cambios pequeños, un ticket por commit.
 - Pruebas con Python + Playwright (`pytest -q`). Lista de cierre antes de fusionar: pruebas verdes, restauración de copia probada, versión y caché del service worker subidas.
 - Despliegue: Cloudflare Workers con recursos estáticos desde `app/` (`wrangler.jsonc`).
