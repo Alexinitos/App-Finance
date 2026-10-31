@@ -44,7 +44,8 @@ export async function recategorizarPendientes() {
 // Confirmación del usuario (pantalla Revisar). Con recordar, crea regla y la aplica al resto.
 export async function confirmar(m, categoria, recordar) {
   await db.guardar('movimientos', { ...m, categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario' });
-  if (recordar && m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio)) {
+  const previa = m.comercio ? await db.obtener('reglas', 'u:' + m.comercio) : null;
+  if (recordar && m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio) && !previa?.preguntar) {
     await db.guardar('reglas', { id: 'u:' + m.comercio, clave: m.comercio, categoria, origen: 'usuario', creada: new Date().toISOString() });
   }
   return recategorizarPendientes();
@@ -56,4 +57,11 @@ export async function cargarBiblioteca(entradas) {
   for (const e of entradas) reglas.set(e.clave, { id: 'x:' + e.clave, clave: e.clave, categoria: e.categoria, origen: 'excel' });
   await db.guardar('reglas', ...reglas.values());
   return { reglas: reglas.size, recategorizados: await recategorizarPendientes() };
+}
+
+// "Preguntar siempre": el comercio irá siempre a Revisar, con la última categoría como propuesta.
+export async function preguntarSiempre(m, categoria) {
+  await db.guardar('movimientos', { ...m, categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario' });
+  await db.guardar('reglas', { id: 'u:' + m.comercio, clave: m.comercio, categoria, origen: 'usuario', preguntar: true, creada: new Date().toISOString() });
+  return recategorizarPendientes();
 }
