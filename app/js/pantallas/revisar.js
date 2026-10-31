@@ -1,6 +1,6 @@
 // B-013 / B-014: una tarjeta por movimiento; propuesta, alternativas y "Recordar para".
 import * as db from '../db.js';
-import { categorias, confirmar } from '../clasificador.js';
+import { categorias, confirmar, preguntarSiempre } from '../clasificador.js';
 import { h, poner, icono, euros, nombreDia, mapaCategorias } from '../ui.js';
 
 const CONFIANZA = { alta: ['Casi seguro', 'verde'], media: ['Probable', 'azul'], baja: ['Dudoso', 'naranja'] };
@@ -91,6 +91,13 @@ export async function pintar(raiz, [idUnico] = []) {
       h('div', { class: 'chips' }, chips, selector),
       puedeRecordar ? h('label', { class: 'tarjeta fila interruptor-fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Recordar para ${m.nombre}`)), recordar) : null,
       ok,
+      puedeRecordar ? h('button', { type: 'button', class: 'enlace', onclick: async () => {
+        if (!elegida) return;
+        await preguntarSiempre(m, elegida);
+        hechos++;
+        lista = idUnico ? [] : await cola();
+        siguiente();
+      } }, 'Preguntar siempre por este comercio') : null,
       idUnico ? null : h('button', { type: 'button', class: 'enlace', onclick: () => { lista.push(lista.shift()); hechos++; if (hechos >= total) lista = []; siguiente(); } }, 'Saltar'),
     );
     pintarElegida();

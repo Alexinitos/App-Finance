@@ -57,9 +57,19 @@ export function categorizar(m, ctx) {
   const r = (categoria, confianza, motivo) => ({ comercio: com.clave, nombre: com.nombre, categoria, confianza, motivo });
   const CON = String(m.concepto || '').toUpperCase();
 
-  const reglasUsuario = ctx.reglas.filter((x) => x.origen === 'usuario');
-  const ru = reglasUsuario.find((x) => x.clave === com.clave);
-  if (ru && !com.persona) return r(ru.categoria, 'alta', 'regla');
+  // Reglas del usuario: primero las de rango de importe que encajan, luego la general.
+  if (!com.persona) {
+    const rus = ctx.reglas.filter((x) => x.origen === 'usuario' && x.clave === com.clave);
+    const abs = Math.abs(m.importe);
+    const conRango = (x) => x.importeMin != null || x.importeMax != null;
+    const ru = rus.filter(conRango).find((x) => (x.importeMin ?? 0) <= abs && abs <= (x.importeMax ?? Infinity)) || rus.find((x) => !conRango(x));
+    if (ru?.preguntar) {
+      const h = ctx.historial.get(com.clave);
+      const ultima = h ? [...h.entries()].sort((a, b) => b[1] - a[1])[0][0] : ru.categoria;
+      return r(ultima || null, ultima ? 'media' : null, 'preguntar');
+    }
+    if (ru) return r(ru.categoria, 'alta', 'regla');
+  }
 
   if (CON === 'NOMINA') return r('sueldo', 'alta', 'concepto');
   if (CON.startsWith('IMPUESTO')) return r('impuestos', 'alta', 'concepto');

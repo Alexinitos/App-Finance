@@ -33,8 +33,14 @@ export const ICONOS = {
   bajar: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14',
 };
 
+// B-026: ocultar importes (se activa desde Ajustes o el ojo de Inicio).
+let ocultos = false;
+export function setOcultos(v) { ocultos = !!v; document.documentElement.classList.toggle('importes-ocultos', ocultos); }
+export function importesOcultos() { return ocultos; }
+
 // 320469 → "3.204,69 €" (agrupa siempre los miles, también con 4 cifras).
 export function euros(cent, { signo = false } = {}) {
+  if (ocultos) return '•••• €';
   const neg = cent < 0;
   const abs = Math.abs(cent);
   const ent = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -138,5 +144,6 @@ export function refrescar() {
 
 // 320469 → "3.205 €" (sin céntimos, para cifras de resumen).
 export function eurosRedondo(cent) {
+  if (ocultos) return '•••• €';
   return euros(Math.round(cent / 100) * 100).replace(',00 €', ' €');
 }

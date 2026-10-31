@@ -75,3 +75,20 @@ export function estadoRutina(rutina, ultima, hoy) {
   const proxima = new Date(t).toISOString().slice(0, 10);
   return { toca: hoy >= proxima, dias, proxima, periodo };
 }
+
+// B-036: arrastre. Presupuesto efectivo = base + lo que sobró (o faltó) el mes anterior en esa categoría.
+export function presupuestoEfectivo(pres, movs, tipos, mes, arrastre) {
+  const efectivo = new Map(pres);
+  const arrastrado = new Map();
+  if (!arrastre) return { efectivo, arrastrado };
+  const previo = totales(movs, tipos, ...rangoMes(mesRelativo(mes, -1)));
+  const hayDatos = movs.some((m) => m.fecha.startsWith(mesRelativo(mes, -1)));
+  if (!hayDatos) return { efectivo, arrastrado };
+  for (const [id, base] of pres) {
+    if (tipos.get(id) !== 'gasto') continue;
+    const resto = base - (previo.gasto.get(id) || 0);
+    arrastrado.set(id, resto);
+    efectivo.set(id, Math.max(0, base + resto));
+  }
+  return { efectivo, arrastrado };
+}

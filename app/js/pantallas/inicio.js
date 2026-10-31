@@ -1,8 +1,11 @@
 // B-018: Inicio con anillo del mes, anillos de la semana y avisos.
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
-import { totales, rangoMes, rangoSemana, diasDelMes, estadoRutina, aviso } from '../calculos.js';
-import { h, poner, icono, ICONOS, euros, eurosRedondo, hoyISO, MESES_LARGOS, anillo, tonoAviso } from '../ui.js';
+import { totales, rangoMes, rangoSemana, diasDelMes, estadoRutina, aviso, presupuestoEfectivo } from '../calculos.js';
+import { necesitaCopia } from '../copia.js';
+import { estado as estadoRecurrentes } from './recurrentes.js';
+import { cuentas, prevision } from '../patrimonio.js';
+import { h, poner, refrescar, icono, ICONOS, euros, eurosRedondo, hoyISO, nombreDia, MESES_LARGOS, anillo, tonoAviso, setOcultos, importesOcultos } from '../ui.js';
 import { VERSION } from '../version.js';
 
 const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -15,8 +18,14 @@ export async function pintar(raiz) {
   const mapa = new Map(cats.map((c) => [c.id, c]));
   const tipos = new Map(cats.map((c) => [c.id, c.tipo]));
   const movs = await db.todos('movimientos');
-  const pres = new Map((await db.todos('presupuestos')).map((p) => [p.id, p.importe]));
+  const base = new Map((await db.todos('presupuestos')).map((p) => [p.id, p.importe]));
+  const arrastre = (await db.obtener('ajustes', 'arrastre'))?.valor || false;
+  const pres = presupuestoEfectivo(base, movs, tipos, mes, arrastre).efectivo;
   const tm = totales(movs, tipos, ...rangoMes(mes));
+  const copia = await necesitaCopia(hoy);
+  const rec = await estadoRecurrentes();
+  const prev = prevision(await cuentas(), rec.aprobados, hoy);
+  const proximos = rec.aprobados.filter((r) => r.proxima >= hoy && r.proxima <= new Date(Date.parse(hoy) + 7 * 86400000).toISOString().slice(0, 10) && r.importe < 0).slice(0, 3);
   const totalPres = cats.filter((c) => c.tipo === 'gasto').reduce((s, c) => s + (pres.get(c.id) || 0), 0);
   const porRevisar = movs.filter((m) => !m.categoria).length;
   const ultima = (await db.obtener('ajustes', 'ultimaImportacion'))?.valor;
@@ -53,8 +62,13 @@ export async function pintar(raiz) {
       h('b', {}, eurosRedondo(v)), h('span', {}, c.nombre));
   });
 
+  const ojo = h('button', { type: 'button', class: 'boton-icono', 'aria-label': importesOcultos() ? 'Mostrar importes' : 'Ocultar importes', 'aria-pressed': String(importesOcultos()),
+    onclick: async () => { const v = !importesOcultos(); await db.guardar('ajustes', { clave: 'ocultos', valor: v }); setOcultos(v); refrescar(); } },
+    icono(importesOcultos() ? 'M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a12.6 12.6 0 0 1-2.6 3.4M6.6 7.6C4.6 9 3.2 10.9 2.5 12c1 2 4.5 6 9.5 6a9.7 9.7 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2' : 'M2.5 12C3.5 10 7 6 12 6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6s-8.5-4-9.5-6ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'));
   poner(raiz,
-    h('h1', {}, MESES_LARGOS[Number(mes.slice(5)) - 1]),
+    h('div', { class: 'cabecera' }, h('h1', {}, MESES_LARGOS[Number(mes.slice(5)) - 1]),
+      h('div', { class: 'acciones' }, ojo, h('a', { class: 'boton-icono', href: '#/ajustes', 'aria-label': 'Ajustes' },
+        icono('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 13.5a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V20a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H10a1.6 1.6 0 0 0 1-1.5V4a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V10a1.6 1.6 0 0 0 1.5 1H20a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z')))),
     tarjetaMes,
     top.length ? h('section', { class: 'tarjeta semana' },
       h('div', { class: 'linea' }, h('h2', {}, 'Esta semana'), h('span', { class: 'sec' }, euros(totalSemana))),
@@ -69,6 +83,21 @@ export async function pintar(raiz) {
         h('span', { class: 'txt' }, h('span', { class: 'nom' }, est.toca ? 'Toca traer tu extracto' : 'Trae tu extracto'),
           h('span', { class: 'sub' }, est.dias === null ? 'Aún no has importado nada' : est.dias === 0 ? 'Último hoy' : est.dias === 1 ? 'Último ayer' : `Último hace ${est.dias} días`))),
       h('a', { class: 'pastilla', href: '#/rutina' }, `${FREC[rutina.frecuencia]} ${DIAS[rutina.dia]}`.replace('Cada mes, ', 'Mensual, ').replace(/^Cada 2 semanas, /, 'Quincenal, '))),
-    h('p', { class: 'pie' }, h('a', { class: 'enlace', href: '#/categorias' }, 'Categorías'), ' · Versión ', h('span', { id: 'v' }, VERSION)),
+    rec.avisos.length ? h('a', { class: 'tarjeta fila aviso-revisar', href: '#/recurrentes' },
+      h('span', { class: 'icono' }, icono(ICONOS.aviso)),
+      h('span', { class: 'txt' }, h('span', { class: 'nom' }, rec.avisos.length === 1 ? '1 aviso' : `${rec.avisos.length} avisos`), h('span', { class: 'sub' }, 'Subidas de precio o gastos inusuales')),
+      icono('M9 5.5 15.5 12 9 18.5')) : null,
+    rec.candidatos.length && !rec.aprobados.length ? h('a', { class: 'tarjeta fila', href: '#/recurrentes' },
+      h('span', { class: 'txt' }, h('span', { class: 'nom' }, `${rec.candidatos.length} posibles cargos fijos`), h('span', { class: 'sub' }, 'Confírmalos para ver los próximos cargos')),
+      icono('M9 5.5 15.5 12 9 18.5')) : null,
+    proximos.length ? h('section', { class: 'tarjeta proximos' }, h('div', { class: 'linea' }, h('h2', {}, 'Próximos cargos'), h('a', { class: 'enlace', href: '#/recurrentes' }, 'Ver')),
+      proximos.map((r) => h('div', { class: 'linea' }, h('span', {}, `${r.nombre}`), h('span', { class: 'sec' }, `${nombreDia(r.proxima)} · ${euros(-r.importe)}`)))) : null,
+    prev ? h('section', { class: 'tarjeta prevision' }, h('div', { class: 'linea' }, h('span', { class: 'sec' }, 'Saldo previsto a fin de mes'), h('b', { id: 'prevision' }, eurosRedondo(prev.fin))),
+      h('span', { class: 'pie izq' }, prev.pendientes.length ? `Hoy ${eurosRedondo(prev.actual)}, con ${prev.pendientes.length} cargos fijos pendientes` : `Hoy ${eurosRedondo(prev.actual)}`)) : null,
+    copia ? h('a', { class: 'tarjeta fila aviso-copia', href: '#/ajustes' },
+      h('span', { class: 'icono' }, icono('M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z')),
+      h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Haz una copia'), h('span', { class: 'sub' }, copia.dias === null ? 'Aún no tienes ninguna' : `Hay datos nuevos desde la última`)),
+      icono('M9 5.5 15.5 12 9 18.5')) : null,
+    h('p', { class: 'pie' }, 'Versión ', h('span', { id: 'v' }, VERSION)),
   );
 }
