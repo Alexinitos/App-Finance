@@ -1,0 +1,31 @@
+# Revisión de rendimiento y funcionamiento — v0.6.0 (31-10-2026)
+
+## Rendimiento (Chromium, 390×844, datos sintéticos)
+
+| Medida | 2.000 movimientos | 10.000 movimientos (≈ 5 años) |
+|---|---|---|
+| Arranque hasta ver Inicio | 0,26 s | 0,83 s → **0,35 s** tras el arreglo |
+| Movimientos / Presupuesto / Patrimonio | < 0,1 s | < 0,1 s |
+| Análisis | 0,10 s | 0,34 s |
+| Revisar | 0,08 s | 0,19 s |
+| Búsqueda en Movimientos | 0,21 s | 0,32 s |
+| Recategorizar todos los pendientes | 32 ms | 264–345 ms |
+| Detectar cargos fijos y gastos inusuales | 12 ms | 81 ms |
+
+Arreglos hechos en la revisión:
+- El arranque recategorizaba todos los pendientes cada vez (≈ 0,3 s con 10.000). Ahora solo lo hace al cambiar de versión; las reglas nuevas ya recategorizan al crearse.
+- La búsqueda filtraba en cada tecla; ahora espera 120 ms tras la última.
+
+## Funcionamiento
+
+- 41 pruebas automáticas en verde (+2 locales con el extracto y el Excel reales).
+- Barrido de las 14 pantallas a 390 px y 1.280 px con datos reales: sin errores de JavaScript, sin desbordamiento horizontal y todos los controles con nombre accesible.
+- Sin conexión: el service worker guarda los 38 ficheros de la v0.6.0; la app abre y navega con la red cortada.
+- Copia de seguridad: ida y vuelta probada entre dos dispositivos (contraseña incorrecta rechazada; fusionar no duplica).
+
+## Pendiente o a vigilar
+
+- Con más de 500 movimientos en un filtro, la lista muestra los 500 más recientes (rendimiento); falta "cargar más".
+- El PIN es una pantalla de privacidad: la base de datos del navegador no va cifrada.
+- El aviso de Cloudflare en GitHub sigue en rojo aunque la publicación funciona; falta ver su registro.
+- La medición de acierto de la categorización (B-016) espera a que se revisen los meses de agosto a octubre.

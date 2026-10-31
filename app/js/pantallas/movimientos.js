@@ -23,7 +23,8 @@ export async function pintar(raiz) {
   }, nombre));
 
   const entrada = h('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar movimientos',
-    oninput: (e) => { texto = sinAcentosUI(e.target.value); render(); } });
+    oninput: (e) => { texto = sinAcentosUI(e.target.value); clearTimeout(espera); espera = setTimeout(render, 120); } });
+  let espera = null;
 
   function render() {
     const pasa = FILTROS.find((f) => f[0] === filtro)[2];
@@ -55,7 +56,8 @@ export async function pintar(raiz) {
 
   const pendientes = todos.filter((m) => !m.categoria).length;
   poner(raiz,
-    h('h1', {}, 'Movimientos'),
+    h('div', { class: 'cabecera' }, h('h1', {}, 'Movimientos'),
+      h('a', { class: 'boton-icono relleno', href: '#/importar', 'aria-label': 'Importar extracto' }, icono('M12 5.5v13M5.5 12h13'))),
     pendientes ? h('a', { class: 'franja', href: '#/revisar' }, h('b', {}, pendientes), h('span', {}, 'Por revisar'), h('span', { class: 'accion' }, 'Revisar')) : null,
     h('label', { class: 'buscar' }, icono(ICONOS.buscar), entrada),
     h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Filtro' }, botones),
