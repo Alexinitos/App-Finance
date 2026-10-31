@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
 import { totales, rangoMes, mesRelativo, aviso, presupuestoEfectivo } from '../calculos.js';
-import { h, refrescar, poner, icono, euros, eurosRedondo, hoyISO, MESES_LARGOS, tonoAviso, leerEuros } from '../ui.js';
+import { h, refrescar, poner, icono, euros, eurosRedondo, avisar, hoyISO, MESES_LARGOS, tonoAviso, leerEuros } from '../ui.js';
 
 export async function pintar(raiz, [mesParam] = []) {
   const mes = /^\d{4}-\d{2}$/.test(mesParam || '') ? mesParam : hoyISO().slice(0, 7);
@@ -47,6 +47,10 @@ export async function pintar(raiz, [mesParam] = []) {
       if (v === null) { entrada.setAttribute('aria-invalid', 'true'); return; }
       hecho = true;
       if (v) await db.guardar('presupuestos', { id: c.id, importe: v }); else await db.borrar('presupuestos', c.id);
+      avisar(v ? `${c.nombre}: ${eurosRedondo(v)} al mes` : `${c.nombre}: sin presupuesto`, { accion: 'Deshacer', alPulsar: async () => {
+        if (actual) await db.guardar('presupuestos', { id: c.id, importe: actual }); else await db.borrar('presupuestos', c.id);
+        refrescar();
+      } });
       refrescar();
     };
     entrada.addEventListener('keydown', (e) => { if (e.key === 'Enter') guardar(); });

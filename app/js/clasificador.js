@@ -45,10 +45,18 @@ export async function recategorizarPendientes() {
 export async function confirmar(m, categoria, recordar) {
   await db.guardar('movimientos', { ...m, categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario' });
   const previa = m.comercio ? await db.obtener('reglas', 'u:' + m.comercio) : null;
+  let reglaCreada = false;
   if (recordar && m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio) && !previa?.preguntar) {
     await db.guardar('reglas', { id: 'u:' + m.comercio, clave: m.comercio, categoria, origen: 'usuario', creada: new Date().toISOString() });
+    reglaCreada = true;
   }
-  return recategorizarPendientes();
+  const n = await recategorizarPendientes();
+  // Para deshacer: el movimiento tal como estaba y la regla anterior (o ninguna).
+  return { n, deshacer: async () => {
+    await db.guardar('movimientos', m);
+    if (reglaCreada) { if (previa) await db.guardar('reglas', previa); else await db.borrar('reglas', 'u:' + m.comercio); }
+    await recategorizarPendientes();
+  } };
 }
 
 // Biblioteca personal desde el Excel del usuario (hoja "Base de Mapeo": Descripción, Categoria).
