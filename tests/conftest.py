@@ -1,0 +1,40 @@
+import functools
+import http.server
+import pathlib
+import threading
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+APP = pathlib.Path(__file__).resolve().parent.parent / "app"
+
+
+@pytest.fixture(scope="session")
+def servidor():
+    """Sirve app/ por HTTP en localhost (contexto seguro: crypto.subtle e IndexedDB)."""
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(APP))
+    handler.log_message = lambda *a, **k: None
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_port}"
+    srv.shutdown()
+
+
+@pytest.fixture(scope="session")
+def navegador():
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def pagina(navegador, servidor):
+    ctx = navegador.new_context(service_workers="block")
+    page = ctx.new_page()
+    errores = []
+    page.on("pageerror", lambda e: errores.append(str(e)))
+    page.goto(servidor + "/index.html")
+    page.errores = errores
+    yield page
+    ctx.close()
