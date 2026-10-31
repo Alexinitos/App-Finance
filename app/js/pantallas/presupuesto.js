@@ -1,7 +1,7 @@
 // B-017 / B-023: presupuesto mensual por categoría con avisos y resumen del mes.
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
-import { totales, rangoMes, mesRelativo, aviso } from '../calculos.js';
+import { totales, rangoMes, mesRelativo, aviso, presupuestoEfectivo } from '../calculos.js';
 import { h, refrescar, poner, icono, euros, eurosRedondo, hoyISO, MESES_LARGOS, tonoAviso, leerEuros } from '../ui.js';
 
 export async function pintar(raiz, [mesParam] = []) {
@@ -9,7 +9,9 @@ export async function pintar(raiz, [mesParam] = []) {
   const cats = await categorias();
   const tipos = new Map(cats.map((c) => [c.id, c.tipo]));
   const movs = await db.todos('movimientos');
-  const pres = new Map((await db.todos('presupuestos')).map((p) => [p.id, p.importe]));
+  const base = new Map((await db.todos('presupuestos')).map((p) => [p.id, p.importe]));
+  const arrastre = (await db.obtener('ajustes', 'arrastre'))?.valor || false;
+  const { efectivo: pres, arrastrado } = presupuestoEfectivo(base, movs, tipos, mes, arrastre);
   const t = totales(movs, tipos, ...rangoMes(mes));
 
   const delGrupo = (tipo) => cats.filter((c) => c.tipo === tipo && !c.oculta);
@@ -26,10 +28,12 @@ export async function pintar(raiz, [mesParam] = []) {
     barra.firstChild.style.width = (presupuesto ? Math.min(100, Math.round((gastado / presupuesto) * 100)) : 0) + '%';
     barra.firstChild.style.background = c.tipo === 'ahorro' ? '#1B7A36' : color;
     const cifra = h('button', { type: 'button', class: 'cifra-pres', 'aria-label': `Presupuesto de ${c.nombre}`,
-      onclick: () => editar(c, presupuesto, cifra) }, `${eurosRedondo(gastado).replace(' €', '')} / ${presupuesto ? eurosRedondo(presupuesto) : '—'}`);
+      onclick: () => editar(c, base.get(c.id) || 0, cifra) }, `${eurosRedondo(gastado).replace(' €', '')} / ${presupuesto ? eurosRedondo(presupuesto) : '—'}`);
     if (nivel >= 100 && c.tipo === 'gasto') cifra.classList.add('rojo');
+    const extra = arrastrado.get(c.id);
     return h('div', { class: 'fila pres', 'data-cat': c.id }, ic,
       h('div', { class: 'txt' }, h('div', { class: 'linea' }, h('span', { class: 'nom' }, c.nombre),
+        extra ? h('span', { class: 'arrastre', title: 'Del mes anterior' }, eurosRedondo(extra).replace(/^(?!-)/, '+')) : null,
         nivel && c.tipo === 'gasto' ? h('span', { class: 'aviso-pct', 'data-nivel': nivel }, nivel === 100 ? 'Pasado' : nivel + ' %') : null, cifra), barra));
   }
 
@@ -60,7 +64,7 @@ export async function pintar(raiz, [mesParam] = []) {
     const nuevos = [];
     for (const [id, v] of sumas) {
       const media = Math.ceil(v / 3 / 1000) * 1000;
-      if (media > 0 && !pres.has(id)) nuevos.push({ id, importe: media });
+      if (media > 0 && !base.has(id)) nuevos.push({ id, importe: media });
     }
     if (nuevos.length) await db.guardar('presupuestos', ...nuevos);
     refrescar();
@@ -91,6 +95,9 @@ export async function pintar(raiz, [mesParam] = []) {
     h('div', { class: 'lista' }, gastos.length ? gastos.map((c) => fila(c, t.gasto.get(c.id) || 0, pres.get(c.id) || 0)) : h('p', { class: 'vacio' }, 'Sin gastos este mes')),
     t.pendienteGasto ? h('a', { class: 'franja', href: '#/revisar' }, h('span', {}, `${euros(t.pendienteGasto)} sin categoría`), h('span', { class: 'accion' }, 'Revisar')) : null,
     ahorros.length ? [h('div', { class: 'dia' }, 'Ahorro'), h('div', { class: 'lista' }, ahorros.map((c) => fila(c, t.ahorro.get(c.id) || 0, pres.get(c.id) || 0)))] : null,
+    h('label', { class: 'tarjeta fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Arrastrar lo que sobra'), h('span', { class: 'sub' }, 'Lo que sobra o falta en cada categoría pasa al mes siguiente')),
+      h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: arrastre, 'aria-label': 'Arrastrar lo que sobra',
+        onchange: async (e) => { await db.guardar('ajustes', { clave: 'arrastre', valor: e.target.checked }); refrescar(); } })),
     sinUsar.length ? h('details', { class: 'mas-cats' }, h('summary', {}, 'Otras categorías'),
       h('div', { class: 'lista' }, sinUsar.map((c) => fila(c, 0, 0)))) : null,
   );

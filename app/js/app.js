@@ -7,16 +7,27 @@ import * as categorias from './pantallas/categorias.js';
 import * as presupuesto from './pantallas/presupuesto.js';
 import * as rutina from './pantallas/rutina.js';
 import * as movimiento from './pantallas/movimiento.js';
-import { crear } from './pantallas/proximamente.js';
+import * as ajustes from './pantallas/ajustes.js';
+import * as reglas from './pantallas/reglas.js';
+import * as recurrentes from './pantallas/recurrentes.js';
+import * as patrimonio from './pantallas/patrimonio.js';
+import { bloquear, vigilar } from './bloqueo.js';
+import { setOcultos } from './ui.js';
+import * as db from './db.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
 
-const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto, rutina, movimiento, patrimonio: crear('Patrimonio') };
+const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto, rutina, movimiento, ajustes, reglas, recurrentes, patrimonio };
 const raiz = document.getElementById('pantalla');
 
 let turno = 0;
 let ultimaRuta = null;
 // Catálogo inicial y recategorización de lo importado antes (o tras cambiar reglas).
-const listo = sembrarCategorias().then(recategorizarPendientes).catch(() => {});
+const listo = sembrarCategorias().then(recategorizarPendientes)
+  .then(async () => setOcultos((await db.obtener('ajustes', 'ocultos'))?.valor))
+  .catch(() => {});
+// B-026: PIN al abrir y al volver tras unos minutos.
+listo.then(bloquear);
+vigilar();
 
 async function navegar() {
   const mio = ++turno;
