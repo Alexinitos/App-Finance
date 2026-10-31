@@ -30,7 +30,8 @@ def test_importar_ver_buscar_y_deshacer(pagina, tmp_path):
     assert pagina.locator(".fila").count() == 1
     pagina.get_by_role("button", name="Todos").click()
     pagina.get_by_label("Buscar movimientos").fill("telefonia")
-    assert pagina.locator(".fila").count() == 1
+    from playwright.sync_api import expect
+    expect(pagina.locator(".fila")).to_have_count(1)
 
     # Reimportar: todo repetido.
     subir(pagina, tmp_path)

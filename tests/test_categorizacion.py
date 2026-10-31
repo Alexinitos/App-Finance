@@ -128,7 +128,7 @@ def test_biblioteca_desde_excel(pagina, tmp_path):
     f = tmp_path / "e.xlsx"
     f.write_bytes(ibercaja_raw())
     pagina.get_by_role("link", name="Revisar pendientes")  # existe
-    pagina.click(".barra a.central")
+    pagina.goto(pagina.url.split("#")[0] + "#/inicio"); pagina.goto(pagina.url.split("#")[0] + "#/importar")
     pagina.set_input_files("#fichero", str(f))
     pagina.wait_for_selector(".n-revisar")
     assert pagina.inner_text(".n-revisar") == "1"  # solo el Bizum
@@ -145,7 +145,7 @@ def test_cobertura_real(pagina):
     pagina.set_input_files("#fichero", EXCEL)
     pagina.get_by_role("button", name=__import__("re").compile("^Añadir")).click()
     pagina.wait_for_selector("text=comercios en tu biblioteca")
-    pagina.click(".barra a.central")
+    pagina.goto(pagina.url.split("#")[0] + "#/inicio"); pagina.goto(pagina.url.split("#")[0] + "#/importar")
     pagina.set_input_files("#fichero", REAL)
     pagina.wait_for_selector(".n-revisar")
     pendientes = int(pagina.inner_text(".n-revisar"))

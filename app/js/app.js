@@ -11,18 +11,26 @@ import * as ajustes from './pantallas/ajustes.js';
 import * as reglas from './pantallas/reglas.js';
 import * as recurrentes from './pantallas/recurrentes.js';
 import * as patrimonio from './pantallas/patrimonio.js';
+import * as analisis from './pantallas/analisis.js';
 import { bloquear, vigilar } from './bloqueo.js';
 import { setOcultos } from './ui.js';
 import * as db from './db.js';
+import { VERSION } from './version.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
 
-const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto, rutina, movimiento, ajustes, reglas, recurrentes, patrimonio };
+const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto, rutina, movimiento, ajustes, reglas, recurrentes, patrimonio, analisis };
 const raiz = document.getElementById('pantalla');
 
 let turno = 0;
 let ultimaRuta = null;
 // Catálogo inicial y recategorización de lo importado antes (o tras cambiar reglas).
-const listo = sembrarCategorias().then(recategorizarPendientes)
+// Recategorizar todo solo al cambiar de versión (las reglas nuevas ya recategorizan al crearse).
+const listo = sembrarCategorias()
+  .then(async () => {
+    if ((await db.obtener('ajustes', 'recategorizado'))?.valor === VERSION) return;
+    await recategorizarPendientes();
+    await db.guardar('ajustes', { clave: 'recategorizado', valor: VERSION });
+  })
   .then(async () => setOcultos((await db.obtener('ajustes', 'ocultos'))?.valor))
   .catch(() => {});
 // B-026: PIN al abrir y al volver tras unos minutos.
