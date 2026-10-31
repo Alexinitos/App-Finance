@@ -79,3 +79,62 @@ select.chip{appearance:none;-webkit-appearance:none;color:var(--azul)}
 .campo,.campo-fila{font:inherit;font-size:17px;border:0;background:#F2F2F7;border-radius:10px;padding:10px 12px;color:var(--texto);min-height:44px;width:100%}
 .campo-fila{background:none;padding:0;flex:1;min-width:0}
 .nueva{display:flex;flex-direction:column;gap:10px}
+.rojo{color:var(--rojo)}
+.hero{display:flex;align-items:center;gap:20px;border-radius:24px;padding:18px 20px}
+.anillo{position:relative;flex:none}
+.anillo .centro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.anillo .centro svg{width:22px;height:22px}
+.cifra-anillo{font-size:22px;line-height:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.anillo .centro span{font-size:13px;color:var(--sec)}
+.hero .datos{display:flex;flex-direction:column;gap:12px;min-width:0}
+.hero .datos div{display:flex;flex-direction:column}
+.hero .datos b{font-size:20px;line-height:25px;font-variant-numeric:tabular-nums}
+.semana{display:flex;flex-direction:column;gap:14px;border-radius:24px}
+.linea{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.anillos{display:flex;justify-content:space-around}
+.anillo-semana{width:96px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.anillo-semana b{font-size:15px;font-variant-numeric:tabular-nums}
+.anillo-semana span{font-size:12px;color:var(--sec);line-height:14px}
+.aviso-revisar svg:last-child{color:var(--ter)}
+.extracto{background:var(--azul-suave)}
+.extracto .icono{background:var(--azul);color:#fff}
+.extracto .sub{color:#3C5A85}
+.extracto.toca{background:var(--naranja-suave)}
+.extracto.toca .icono{background:var(--naranja)}
+.extracto.toca .sub{color:#7A3E08}
+.txt-enlace{flex:1;display:flex;align-items:center;gap:12px;min-width:0}
+.pastilla{padding:6px 12px;border-radius:14px;background:#fff;font-size:13px;font-weight:600;color:var(--azul);white-space:nowrap;min-height:32px;display:flex;align-items:center}
+.flechas-mes{display:flex;gap:4px;color:var(--azul)}
+.flechas-mes a{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.flechas-mes svg{width:26px;height:26px;stroke-width:2.2}
+.resumen-pres{display:flex;align-items:baseline;justify-content:space-between}
+.grande-2{font-size:34px;line-height:40px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.resumen-mes b{font-size:20px;line-height:26px}
+.fila.pres{align-items:center}
+.fila.pres .txt{gap:8px}
+.fila.pres .linea{align-items:center}
+.fila.pres .nom{flex:1}
+.cifra-pres{font-size:15px;font-variant-numeric:tabular-nums;color:var(--sec);min-height:32px;white-space:nowrap}
+.campo-pres{width:110px;font:inherit;font-size:15px;border:1.5px solid var(--azul);border-radius:8px;padding:4px 8px;text-align:right}
+.campo-pres[aria-invalid=true]{border-color:var(--rojo)}
+.aviso-pct{font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--azul-suave);color:var(--azul)}
+.aviso-pct[data-nivel="90"]{background:var(--naranja-suave);color:var(--naranja-texto)}
+.aviso-pct[data-nivel="100"]{background:#FBE4E4;color:var(--rojo)}
+.barra-pres{height:6px;border-radius:3px;overflow:hidden}
+.barra-pres div{height:100%;border-radius:3px}
+.sec-boton{background:var(--azul-suave);color:var(--azul)}
+.mas-cats summary{padding:8px 4px;color:var(--azul);font-size:15px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.dias{display:flex;justify-content:space-between;margin:12px 0}
+.dia-btn{width:40px;height:40px;border-radius:20px;background:var(--fondo);font-size:15px;font-weight:600}
+.dia-btn[aria-pressed=true]{background:var(--azul);color:#fff}
+.icono.pequeno{width:28px;height:28px}
+.icono.pequeno svg{width:16px;height:16px;stroke-width:2.4}
+.chip.etiqueta{color:var(--azul);background:var(--azul-suave)}
+.parte{display:flex;gap:8px}
+.parte select{flex:1}
+.importe-parte{width:110px;flex:none;text-align:right}
+.botones{display:flex;gap:8px}
+.total-etiqueta{display:flex;justify-content:space-between;align-items:baseline}
+.tarjeta .chips{margin-bottom:10px}
+.anillo > svg{width:100%;height:100%}
+.resumen-mes b{font-size:19px;line-height:24px;white-space:nowrap}

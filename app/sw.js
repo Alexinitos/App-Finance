@@ -1,9 +1,10 @@
 'use strict';
 // Subir CACHE en cada versión (lista de cierre).
-const CACHE = 'finanzas-v0.3.0';
+const CACHE = 'finanzas-v0.4.0';
 const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'js/app.js',
   'js/biblioteca.js',
+  'js/calculos.js',
   'js/categorias.js',
   'js/categorizar.js',
   'js/clasificador.js',
@@ -14,9 +15,12 @@ const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'js/pantallas/categorias.js',
   'js/pantallas/importar.js',
   'js/pantallas/inicio.js',
+  'js/pantallas/movimiento.js',
   'js/pantallas/movimientos.js',
+  'js/pantallas/presupuesto.js',
   'js/pantallas/proximamente.js',
   'js/pantallas/revisar.js',
+  'js/pantallas/rutina.js',
   'js/perfiles/ibercaja.js',
   'js/saldos.js',
   'js/ui.js',

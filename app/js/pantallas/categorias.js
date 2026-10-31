@@ -1,7 +1,7 @@
 // B-009: ver, renombrar, ocultar y crear categorías.
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
-import { h, poner, icono } from '../ui.js';
+import { h, refrescar, poner, icono } from '../ui.js';
 
 export async function pintar(raiz) {
   const lista = await categorias();
@@ -28,7 +28,7 @@ export async function pintar(raiz) {
         const base = lista.find((c) => c.grupo === grupo.value) || lista[0];
         const id = 'u-' + n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
         await db.guardar('categorias', { ...base, id, nombre: n, orden: lista.length, oculta: false });
-        pintar(raiz);
+        refrescar();
       } }, 'Añadir')),
   );
 }

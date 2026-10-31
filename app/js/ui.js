@@ -71,7 +71,7 @@ export function filaMovimiento(m, cats = new Map(), { enlace = true } = {}) {
   ic.style.background = cat.fondo;
   ic.style.color = cat.tinta;
   const sub = h('span', { class: 'sub' + (pendiente ? ' pendiente' : '') }, pendiente ? (m.sugerencia && cats.get(m.sugerencia) ? `¿${cats.get(m.sugerencia).nombre}?` : 'Por revisar') : cat.nombre);
-  return h(enlace ? 'a' : 'div', { class: 'fila', href: enlace ? `#/revisar/${m.id}` : null },
+  return h(enlace ? 'a' : 'div', { class: 'fila', href: enlace ? (pendiente ? `#/revisar/${m.id}` : `#/movimiento/${m.id}`) : null },
     ic,
     h('div', { class: 'txt' }, h('span', { class: 'nom' }, m.nombre || nombreMovimiento(m)), sub),
     h('span', { class: 'imp' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true })));
@@ -88,4 +88,55 @@ export function sinAcentosUI(s) {
 // replaceChildren que ignora null/false (para hijos condicionales).
 export function poner(el, ...hijos) {
   el.replaceChildren(...hijos.flat().filter((c) => c !== null && c !== undefined && c !== false));
+}
+
+// Anillo de progreso (SVG). fraccion 0..1; contenido: nodo centrado encima.
+export function anillo({ tam = 124, grosor = 12, fraccion = 0, color = '#0A66D8', pista = '#E8F0FC', contenido = null, clase = '' }) {
+  const r = (tam - grosor) / 2;
+  const c = 2 * Math.PI * r;
+  const s = document.createElementNS(SVG, 'svg');
+  s.setAttribute('viewBox', `0 0 ${tam} ${tam}`);
+  s.setAttribute('width', tam);
+  s.setAttribute('height', tam);
+  s.setAttribute('aria-hidden', 'true');
+  const circulo = (stroke, dash) => {
+    const e = document.createElementNS(SVG, 'circle');
+    e.setAttribute('cx', tam / 2); e.setAttribute('cy', tam / 2); e.setAttribute('r', r);
+    e.setAttribute('fill', 'none'); e.setAttribute('stroke', stroke); e.setAttribute('stroke-width', grosor);
+    if (dash !== undefined) {
+      e.setAttribute('stroke-linecap', 'round');
+      e.setAttribute('stroke-dasharray', `${dash} ${c}`);
+      e.setAttribute('transform', `rotate(-90 ${tam / 2} ${tam / 2})`);
+    }
+    return e;
+  };
+  s.append(circulo(pista));
+  const f = Math.max(0, Math.min(1, fraccion));
+  if (f > 0) s.append(circulo(color, (c * f).toFixed(1)));
+  const caja = h('div', { class: 'anillo ' + clase }, s, contenido ? h('div', { class: 'centro' }, contenido) : null);
+  caja.style.width = tam + 'px';
+  caja.style.height = tam + 'px';
+  return caja;
+}
+
+// Colores por nivel de aviso del presupuesto.
+export function tonoAviso(nivel) {
+  return nivel >= 100 ? ['#C62828', '#FBE4E4'] : nivel >= 90 ? ['#C2570C', '#FDEEE1'] : ['#0A66D8', '#E8F0FC'];
+}
+
+// "12,5" | "12" → céntimos (entrada del usuario).
+export function leerEuros(texto) {
+  const s = String(texto ?? '').trim().replace(/\s|€/g, '').replace(/\./g, '').replace(',', '.');
+  if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;
+  return Math.round(Number(s) * 100);
+}
+
+// Vuelve a pintar la pantalla actual (las pantallas se pintan fuera del documento y luego se colocan).
+export function refrescar() {
+  window.dispatchEvent(new Event('hashchange'));
+}
+
+// 320469 → "3.205 €" (sin céntimos, para cifras de resumen).
+export function eurosRedondo(cent) {
+  return euros(Math.round(cent / 100) * 100).replace(',00 €', ' €');
 }

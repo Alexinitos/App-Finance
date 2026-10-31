@@ -4,13 +4,17 @@ import * as movimientos from './pantallas/movimientos.js';
 import * as importar from './pantallas/importar.js';
 import * as revisar from './pantallas/revisar.js';
 import * as categorias from './pantallas/categorias.js';
+import * as presupuesto from './pantallas/presupuesto.js';
+import * as rutina from './pantallas/rutina.js';
+import * as movimiento from './pantallas/movimiento.js';
 import { crear } from './pantallas/proximamente.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
 
-const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto: crear('Presupuesto'), patrimonio: crear('Patrimonio') };
+const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto, rutina, movimiento, patrimonio: crear('Patrimonio') };
 const raiz = document.getElementById('pantalla');
 
 let turno = 0;
+let ultimaRuta = null;
 // Catálogo inicial y recategorización de lo importado antes (o tras cambiar reglas).
 const listo = sembrarCategorias().then(recategorizarPendientes).catch(() => {});
 
@@ -27,7 +31,8 @@ async function navegar() {
   await pantalla.pintar(borrador, params);
   if (mio !== turno) return;
   raiz.replaceChildren(...borrador.childNodes);
-  window.scrollTo(0, 0);
+  if (location.hash !== ultimaRuta) window.scrollTo(0, 0); // al refrescar la misma pantalla se mantiene el scroll
+  ultimaRuta = location.hash;
 }
 
 window.addEventListener('hashchange', navegar);
