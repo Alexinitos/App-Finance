@@ -1,0 +1,9 @@
+{
+  "name": "Finanzas",
+  "short_name": "Finanzas",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F2F2F7",
+  "theme_color": "#F2F2F7",
+  "lang": "es"
+}
