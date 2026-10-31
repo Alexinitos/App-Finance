@@ -10,7 +10,7 @@ export function h(etiqueta, attrs = {}, ...hijos) {
     else if (k === 'class') el.className = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of hijos.flat()) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+  for (const c of hijos.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
   return el;
 }
 
@@ -93,7 +93,7 @@ export function sinAcentosUI(s) {
 
 // replaceChildren que ignora null/false (para hijos condicionales).
 export function poner(el, ...hijos) {
-  el.replaceChildren(...hijos.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  el.replaceChildren(...hijos.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
 }
 
 // Anillo de progreso (SVG). fraccion 0..1; contenido: nodo centrado encima.
@@ -146,4 +146,77 @@ export function refrescar() {
 export function eurosRedondo(cent) {
   if (ocultos) return '•••• €';
   return euros(Math.round(cent / 100) * 100).replace(',00 €', ' €');
+}
+
+// v0.7 · Tema: 'auto' | 'claro' | 'oscuro'. La clase .oscuro permite ajustar colores puestos desde JS.
+const consulta = window.matchMedia?.('(prefers-color-scheme: dark)');
+let temaActual = 'auto';
+export function aplicarTema(pref = temaActual) {
+  temaActual = pref || 'auto';
+  const raiz = document.documentElement;
+  if (temaActual === 'auto') raiz.removeAttribute('data-tema'); else raiz.dataset.tema = temaActual;
+  const oscuro = temaActual === 'oscuro' || (temaActual === 'auto' && !!consulta?.matches);
+  raiz.classList.toggle('oscuro', oscuro);
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.setAttribute('content', oscuro ? '#000000' : '#F2F2F7');
+}
+consulta?.addEventListener?.('change', () => aplicarTema());
+
+// Aviso flotante con acción opcional (p. ej. Deshacer). Devuelve una función para cerrarlo.
+let toastActual = null;
+export function avisar(texto, { accion, alPulsar, duracion = 4500 } = {}) {
+  toastActual?.cerrar();
+  const nodo = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, h('span', {}, texto),
+    accion ? h('button', { type: 'button', onclick: async () => { cerrar(); await alPulsar?.(); } }, accion) : null);
+  document.body.append(nodo);
+  requestAnimationFrame(() => nodo.classList.add('visible'));
+  const t = setTimeout(cerrar, duracion);
+  function cerrar() {
+    clearTimeout(t);
+    nodo.classList.remove('visible');
+    setTimeout(() => nodo.remove(), 250);
+    if (toastActual?.nodo === nodo) toastActual = null;
+  }
+  toastActual = { nodo, cerrar };
+  return cerrar;
+}
+
+// Hoja inferior para elegir categoría: rejilla con iconos, agrupada y con búsqueda. Resuelve con el id o null.
+export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', permitirTodas = false } = {}) {
+  return new Promise((resolver) => {
+    const visibles = cats.filter((c) => !c.oculta);
+    const buscar = h('input', { type: 'search', class: 'campo', placeholder: 'Buscar categoría', 'aria-label': 'Buscar categoría' });
+    const cuerpo = h('div', { class: 'cuerpo' });
+    const fondo = h('div', { class: 'fondo-hoja', onclick: (e) => { if (e.target === fondo) cerrar(undefined); } });
+    const hoja = h('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo },
+      h('div', { class: 'asa' }),
+      h('div', { class: 'cab' }, h('h2', {}, titulo), h('button', { type: 'button', class: 'enlace', onclick: () => cerrar(undefined) }, 'Cancelar')),
+      h('div', { class: 'busca' }, buscar), cuerpo);
+    fondo.append(hoja);
+    function opcion(c) {
+      const ic = h('span', { class: 'icono' }, icono(c.icono));
+      ic.style.background = c.fondo; ic.style.color = c.tinta;
+      return h('button', { type: 'button', class: 'op-cat', 'aria-pressed': String(c.id === actual), onclick: () => cerrar(c.id) }, ic, h('span', {}, c.nombre));
+    }
+    function pintarOpciones() {
+      const q = sinAcentosUI(buscar.value.trim());
+      const lista = visibles.filter((c) => !q || sinAcentosUI(c.nombre + ' ' + c.grupo).includes(q));
+      const grupos = [...new Set(lista.map((c) => c.grupo))];
+      poner(cuerpo,
+        permitirTodas && !q ? h('button', { type: 'button', class: 'chip', onclick: () => cerrar(null) }, 'Todas las categorías') : null,
+        grupos.map((g) => [h('div', { class: 'dia' }, g), h('div', { class: 'rejilla' }, lista.filter((c) => c.grupo === g).map(opcion))]),
+        lista.length ? null : h('p', { class: 'vacio' }, 'Sin resultados'));
+    }
+    buscar.addEventListener('input', pintarOpciones);
+    const teclas = (e) => { if (e.key === 'Escape') cerrar(undefined); };
+    document.addEventListener('keydown', teclas);
+    function cerrar(valor) {
+      document.removeEventListener('keydown', teclas);
+      fondo.classList.remove('visible');
+      setTimeout(() => fondo.remove(), 200);
+      resolver(valor);
+    }
+    pintarOpciones();
+    document.body.append(fondo);
+    requestAnimationFrame(() => fondo.classList.add('visible'));
+  });
 }

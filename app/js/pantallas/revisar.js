@@ -1,7 +1,7 @@
 // B-013 / B-014: una tarjeta por movimiento; propuesta, alternativas y "Recordar para".
 import * as db from '../db.js';
 import { categorias, confirmar, preguntarSiempre } from '../clasificador.js';
-import { h, poner, icono, euros, nombreDia, mapaCategorias } from '../ui.js';
+import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria } from '../ui.js';
 
 const MOTIVO = {
   regla: 'Tienes una regla para este comercio', concepto: 'Por el tipo de movimiento del banco', traspaso: 'Transferencia entre tus cuentas',
@@ -91,15 +91,16 @@ export async function pintar(raiz, [idUnico] = []) {
       .filter((id) => id && mapa.has(id) && (id === m.sugerencia || mapa.get(id).tipo !== 'traspaso')).slice(0, 6);
     const chips = alternativas.map((id) => h('button', { type: 'button', class: 'chip', 'data-id': id,
       onclick: () => { elegida = id; pintarElegida(); } }, mapa.get(id).nombre));
-    const selector = h('select', { 'aria-label': 'Otra categoría', class: 'chip',
-      onchange: (e) => { if (e.target.value) { elegida = e.target.value; pintarElegida(); } } },
-      h('option', { value: '' }, 'Otra…'),
-      [...new Set(visibles.map((c) => c.grupo))].map((g) => h('optgroup', { label: g },
-        visibles.filter((c) => c.grupo === g).map((c) => h('option', { value: c.id }, c.nombre)))));
+    const selector = h('button', { type: 'button', class: 'chip otra', 'aria-label': 'Otra categoría', onclick: async () => {
+      const id = await elegirCategoria(visibles, elegida, { titulo: 'Elige categoría' });
+      if (id) { elegida = id; pintarElegida(); }
+    } }, 'Otra…');
     const recordar = h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: puedeRecordar, 'aria-label': `Recordar para ${m.nombre}` });
     const ok = h('button', { type: 'button', class: 'boton', onclick: async () => {
       ok.disabled = true;
-      await confirmar(m, elegida, puedeRecordar && recordar.checked);
+      const r = await confirmar(m, elegida, puedeRecordar && recordar.checked);
+      const nombreCat = mapa.get(elegida)?.nombre;
+      avisar(r.n ? `Guardado en ${nombreCat} · ${r.n} más actualizados` : `Guardado en ${nombreCat}`, { accion: 'Deshacer', alPulsar: async () => { await r.deshacer(); refrescar(); } });
       hechos++;
       lista = idUnico ? [] : await cola();
       siguiente();

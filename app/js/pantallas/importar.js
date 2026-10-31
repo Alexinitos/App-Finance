@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { leerFichero, clasificar } from '../importar.js';
 import { categorizarNuevos, cargarBiblioteca, categorias } from '../clasificador.js';
-import { h, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias } from '../ui.js';
+import { h, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias, avisar } from '../ui.js';
 
 export async function pintar(raiz) {
   const zona = h('div', { class: 'zona' });
@@ -47,9 +47,11 @@ export async function pintar(raiz) {
       onclick: async () => {
         confirmar.disabled = true;
         const fechas = nuevos.map((m) => m.fecha).sort();
-        await db.guardarLote({ id: 'L' + Date.now(), creado: new Date().toISOString(), banco: lectura.banco,
+        const idLote = 'L' + Date.now();
+        await db.guardarLote({ id: idLote, creado: new Date().toISOString(), banco: lectura.banco,
           fichero: fichero.name, n: nuevos.length, desde: fechas[0], hasta: fechas[fechas.length - 1] }, nuevos);
         await db.guardar('ajustes', { clave: 'ultimaImportacion', valor: hoyISO() });
+        avisar(`${nuevos.length} movimientos importados`, { accion: 'Deshacer', duracion: 7000, alPulsar: async () => { await db.deshacerLote(idLote); location.hash = '#/importar'; } });
         location.hash = porRevisar ? '#/revisar' : '#/movimientos';
       } }, nuevos.length ? `Importar ${nuevos.length} movimientos` : 'Nada nuevo que importar');
     poner(zona,

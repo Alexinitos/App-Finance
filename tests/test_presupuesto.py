@@ -1,4 +1,5 @@
 """v0.4: cálculos del mes, presupuesto con avisos, Inicio, rutina, etiquetas, reembolsos y división."""
+from conftest import ir_a
 from playwright.sync_api import expect
 
 CALC = "async (a) => { const c = await import('/js/calculos.js'); return c[a[0]](...a.slice(1)); }"
@@ -63,7 +64,7 @@ def preparar(pagina):
 
 
 def ir(pagina, ruta):
-    pagina.goto(pagina.url.split("#")[0] + "#/" + ruta)
+    ir_a(pagina, ruta)
 
 
 def test_presupuesto_avisos_y_edicion(pagina):

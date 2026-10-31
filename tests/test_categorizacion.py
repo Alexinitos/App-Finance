@@ -1,4 +1,5 @@
 """Normalización de comercios, motor por capas, aprendizaje y biblioteca desde Excel (datos inventados)."""
+from conftest import ir_a
 import io
 import os
 import pathlib
@@ -80,7 +81,7 @@ def test_motor_por_capas(pagina):
 def test_aprende_al_confirmar(pagina, tmp_path):
     f = tmp_path / "e.xlsx"
     f.write_bytes(ibercaja_raw())
-    pagina.goto(pagina.url.split("#")[0] + "#/importar")
+    ir_a(pagina, "importar")
     pagina.set_input_files("#fichero", str(f))
     pagina.wait_for_selector(".n-revisar")
     pagina.get_by_role("button", name=f"Importar {len(MOVS)} movimientos").click()
@@ -88,7 +89,8 @@ def test_aprende_al_confirmar(pagina, tmp_path):
     # Primero el comercio más repetido (2 compras iguales).
     assert pagina.inner_text(".comercio") == "Supermercado Ejemplo"
     assert pagina.inner_text(".cuenta") == "1 de 4"
-    pagina.get_by_label("Otra categoría").select_option("supermercado")
+    pagina.get_by_role("button", name="Otra categoría").click()
+    pagina.get_by_role("dialog", name="Elige categoría").get_by_role("button", name="Supermercado").click()
     assert pagina.get_by_role("switch", name="Recordar para Supermercado Ejemplo").is_checked()
     pagina.get_by_role("button", name="Confirmar").click()
     # La regla categoriza la segunda compra: quedan 2 (teléfono y Bizum).
@@ -119,7 +121,7 @@ def excel_biblioteca():
 def test_biblioteca_desde_excel(pagina, tmp_path):
     ex = tmp_path / "Finanzas.xlsm"
     ex.write_bytes(excel_biblioteca())
-    pagina.goto(pagina.url.split("#")[0] + "#/importar")
+    ir_a(pagina, "importar")
     pagina.set_input_files("#fichero", str(ex))
     pagina.wait_for_selector(".n-biblioteca")
     assert pagina.inner_text(".n-biblioteca") == "3"  # el Bizum se omite
@@ -128,7 +130,7 @@ def test_biblioteca_desde_excel(pagina, tmp_path):
     f = tmp_path / "e.xlsx"
     f.write_bytes(ibercaja_raw())
     pagina.get_by_role("link", name="Revisar pendientes")  # existe
-    pagina.goto(pagina.url.split("#")[0] + "#/inicio"); pagina.goto(pagina.url.split("#")[0] + "#/importar")
+    ir_a(pagina, "inicio"); ir_a(pagina, "importar")
     pagina.set_input_files("#fichero", str(f))
     pagina.wait_for_selector(".n-revisar")
     assert pagina.inner_text(".n-revisar") == "1"  # solo el Bizum
@@ -141,11 +143,11 @@ EXCEL = os.environ.get("EXCEL_FINANZAS")
 @pytest.mark.skipif(not (REAL and EXCEL), reason="Solo en local con EXTRACTO_IBERCAJA y EXCEL_FINANZAS")
 def test_cobertura_real(pagina):
     """B-016 (provisional): sin etiquetas reales de ago-oct se mide cobertura, no acierto."""
-    pagina.goto(pagina.url.split("#")[0] + "#/importar")
+    ir_a(pagina, "importar")
     pagina.set_input_files("#fichero", EXCEL)
     pagina.get_by_role("button", name=__import__("re").compile("^Añadir")).click()
     pagina.wait_for_selector("text=comercios en tu biblioteca")
-    pagina.goto(pagina.url.split("#")[0] + "#/inicio"); pagina.goto(pagina.url.split("#")[0] + "#/importar")
+    ir_a(pagina, "inicio"); ir_a(pagina, "importar")
     pagina.set_input_files("#fichero", REAL)
     pagina.wait_for_selector(".n-revisar")
     pendientes = int(pagina.inner_text(".n-revisar"))
@@ -156,7 +158,7 @@ def test_cobertura_real(pagina):
 def test_revisar_muestra_detalles(pagina, tmp_path):
     f = tmp_path / "e.xlsx"
     f.write_bytes(ibercaja_raw())
-    pagina.goto(pagina.url.split("#")[0] + "#/importar")
+    ir_a(pagina, "importar")
     pagina.set_input_files("#fichero", str(f))
     pagina.get_by_role("button", name=f"Importar {len(MOVS)} movimientos").click()
     pagina.wait_for_selector(".movimiento")
