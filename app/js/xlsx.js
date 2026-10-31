@@ -8,7 +8,14 @@ const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const NS_PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
+// Primera hoja como matriz de filas.
 export async function leerXlsx(buffer) {
+  const libro = await abrirLibro(buffer);
+  return libro.leer(libro.hojas[0]);
+}
+
+// Libro con varias hojas: { hojas: [nombres], leer(nombre) → filas }.
+export async function abrirLibro(buffer) {
   const zip = await leerZip(buffer);
   const texto = async (ruta) => {
     const f = zip.get(ruta);
@@ -18,18 +25,18 @@ export async function leerXlsx(buffer) {
   const xml = (s) => new DOMParser().parseFromString(s, 'application/xml');
 
   const libro = xml(await texto('xl/workbook.xml'));
-  const hoja = libro.getElementsByTagNameNS(NS, 'sheet')[0];
-  if (!hoja) throw new Error('El libro no tiene hojas');
-  const rid = hoja.getAttributeNS(NS_REL, 'id');
+  const hojas = [...libro.getElementsByTagNameNS(NS, 'sheet')];
+  if (!hojas.length) throw new Error('El libro no tiene hojas');
 
   const rels = xml(await texto('xl/_rels/workbook.xml.rels'));
-  let rutaHoja = 'xl/worksheets/sheet1.xml';
+  const destinos = new Map();
   let rutaCadenas = 'xl/sharedStrings.xml';
   for (const r of rels.getElementsByTagNameNS(NS_PKG, 'Relationship')) {
     const destino = resolver(r.getAttribute('Target'));
-    if (r.getAttribute('Id') === rid) rutaHoja = destino;
+    destinos.set(r.getAttribute('Id'), destino);
     if (/sharedStrings$/.test(r.getAttribute('Type'))) rutaCadenas = destino;
   }
+  const rutas = new Map(hojas.map((h, i) => [h.getAttribute('name'), destinos.get(h.getAttributeNS(NS_REL, 'id')) || `xl/worksheets/sheet${i + 1}.xml`]));
 
   const cadenas = [];
   const sCad = await texto(rutaCadenas);
@@ -41,7 +48,16 @@ export async function leerXlsx(buffer) {
     }
   }
 
-  const doc = xml(await texto(rutaHoja));
+  return {
+    hojas: [...rutas.keys()],
+    async leer(nombre) {
+      if (!rutas.has(nombre)) throw new Error('No existe la hoja ' + nombre);
+      return leerHoja(xml(await texto(rutas.get(nombre))), cadenas);
+    },
+  };
+}
+
+function leerHoja(doc, cadenas) {
   const filas = [];
   for (const fila of doc.getElementsByTagNameNS(NS, 'row')) {
     const nFila = Number(fila.getAttribute('r') || filas.length + 1) - 1;
