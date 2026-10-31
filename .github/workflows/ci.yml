@@ -10,6 +10,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest playwright
+      - run: pip install pytest playwright openpyxl
       - run: playwright install --with-deps chromium
       - run: pytest -q

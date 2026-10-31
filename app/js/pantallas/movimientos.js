@@ -1,0 +1,54 @@
+// B-008: lista por días, búsqueda y filtros.
+import * as db from '../db.js';
+import { h, poner, icono, ICONOS, nombreDia, filaMovimiento, sinAcentosUI } from '../ui.js';
+
+const FILTROS = [
+  ['todos', 'Todos', () => true],
+  ['revisar', 'Por revisar', (m) => !m.categoria],
+  ['gastos', 'Gastos', (m) => m.importe < 0],
+  ['ingresos', 'Ingresos', (m) => m.importe > 0],
+];
+
+export async function pintar(raiz) {
+  const todos = (await db.todos('movimientos')).sort((a, b) => (b.fecha > a.fecha ? 1 : b.fecha < a.fecha ? -1 : (b.seq ?? 0) - (a.seq ?? 0)));
+  let filtro = 'todos';
+  let texto = '';
+  const contenedor = h('div', { class: 'grupos' });
+
+  const botones = FILTROS.map(([id, nombre]) => h('button', {
+    type: 'button', 'aria-pressed': String(id === filtro),
+    onclick: () => { filtro = id; botones.forEach((b, i) => b.setAttribute('aria-pressed', String(FILTROS[i][0] === id))); render(); },
+  }, nombre));
+
+  const entrada = h('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar movimientos',
+    oninput: (e) => { texto = sinAcentosUI(e.target.value); render(); } });
+
+  function render() {
+    const pasa = FILTROS.find((f) => f[0] === filtro)[2];
+    const lista = todos.filter((m) => pasa(m) && (!texto || sinAcentosUI(`${m.descripcion} ${m.concepto} ${m.categoria ?? ''}`).includes(texto)));
+    poner(contenedor, );
+    if (!lista.length) {
+      contenedor.append(h('p', { class: 'vacio' }, todos.length ? 'Sin resultados' : 'Aún no hay movimientos'));
+      if (!todos.length) contenedor.append(h('a', { class: 'boton', href: '#/importar' }, 'Importar extracto'));
+      return;
+    }
+    let dia = null;
+    let bloque = null;
+    for (const m of lista.slice(0, 500)) {
+      if (m.fecha !== dia) {
+        dia = m.fecha;
+        bloque = h('div', { class: 'lista' });
+        contenedor.append(h('div', { class: 'dia' }, nombreDia(dia)), bloque);
+      }
+      bloque.append(filaMovimiento(m));
+    }
+  }
+
+  poner(raiz, 
+    h('h1', {}, 'Movimientos'),
+    h('label', { class: 'buscar' }, icono(ICONOS.buscar), entrada),
+    h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Filtro' }, botones),
+    contenedor,
+  );
+  render();
+}
