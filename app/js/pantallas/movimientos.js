@@ -1,7 +1,7 @@
 // B-008: lista por días, búsqueda y filtros.
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
-import { h, poner, icono, ICONOS, nombreDia, filaMovimiento, sinAcentosUI, mapaCategorias } from '../ui.js';
+import { h, poner, icono, ICONOS, nombreDia, filaMovimiento, sinAcentosUI, mapaCategorias, euros } from '../ui.js';
 
 const FILTROS = [
   ['todos', 'Todos', () => true],
@@ -27,8 +27,15 @@ export async function pintar(raiz) {
 
   function render() {
     const pasa = FILTROS.find((f) => f[0] === filtro)[2];
-    const lista = todos.filter((m) => pasa(m) && (!texto || sinAcentosUI(`${m.nombre ?? ''} ${m.descripcion} ${m.concepto} ${cats.get(m.categoria)?.nombre ?? ''}`).includes(texto)));
-    poner(contenedor, );
+    const etq = texto.startsWith('#') ? texto.slice(1).trim() : null;
+    const lista = todos.filter((m) => pasa(m) && (!texto || (etq !== null
+      ? (m.etiquetas || []).some((t) => t.startsWith(etq))
+      : sinAcentosUI(`${m.nombre ?? ''} ${m.descripcion} ${m.concepto} ${cats.get(m.categoria)?.nombre ?? ''} ${(m.etiquetas || []).map((t) => '#' + t).join(' ')}`).includes(texto))));
+    poner(contenedor);
+    if (etq && lista.length) {
+      const neto = lista.reduce((s, m) => s + m.importe, 0);
+      contenedor.append(h('div', { class: 'tarjeta total-etiqueta' }, h('span', { class: 'sec' }, `Total #${etq}`), h('b', {}, euros(-neto))));
+    }
     if (!lista.length) {
       contenedor.append(h('p', { class: 'vacio' }, todos.length ? 'Sin resultados' : 'Aún no hay movimientos'));
       if (!todos.length) contenedor.append(h('a', { class: 'boton', href: '#/importar' }, 'Importar extracto'));

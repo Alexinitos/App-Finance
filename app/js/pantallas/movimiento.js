@@ -1,0 +1,94 @@
+// Detalle de un movimiento: categoría, etiquetas (B-020), reembolso (B-021) y división (B-022).
+import * as db from '../db.js';
+import { categorias } from '../clasificador.js';
+import { h, refrescar, poner, icono, euros, nombreDia, mapaCategorias, leerEuros } from '../ui.js';
+
+export async function pintar(raiz, [idParam] = []) {
+  const id = decodeURIComponent(idParam || '');
+  const m = await db.obtener('movimientos', id);
+  if (!m) return poner(raiz, h('a', { class: 'enlace', href: '#/movimientos' }, '‹ Movimientos'), h('p', { class: 'vacio' }, 'No encontrado'));
+  const cats = await categorias();
+  const mapa = mapaCategorias(cats);
+  const visibles = cats.filter((c) => !c.oculta);
+  const guardar = async (cambios) => { await db.guardar('movimientos', { ...m, ...cambios }); refrescar(); };
+
+  const cat = mapa.get(m.categoria);
+  const ic = h('span', { class: 'icono' }, icono(cat ? cat.icono : 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01'));
+  if (cat) { ic.style.background = cat.fondo; ic.style.color = cat.tinta; }
+
+  // Etiquetas
+  const etiquetas = m.etiquetas || [];
+  const nuevaEtq = h('input', { type: 'text', class: 'campo', placeholder: 'Añadir etiqueta (viaje, obra…)', 'aria-label': 'Nueva etiqueta',
+    onkeydown: (e) => { if (e.key === 'Enter') añadirEtq(); } });
+  const añadirEtq = () => {
+    const v = nuevaEtq.value.trim().toLowerCase().replace(/^#/, '').replace(/\s+/g, '-');
+    if (v && !etiquetas.includes(v)) guardar({ etiquetas: [...etiquetas, v] });
+  };
+
+  // Reembolso: solo para ingresos; enlaza con un gasto y toma su categoría.
+  let reembolso = null;
+  if (m.importe > 0) {
+    const desde = new Date(Date.parse(m.fecha) - 90 * 86400000).toISOString().slice(0, 10);
+    const gastos = (await db.todos('movimientos')).filter((g) => g.importe < 0 && g.fecha >= desde && g.fecha <= m.fecha && g.categoria && mapa.get(g.categoria)?.tipo === 'gasto')
+      .sort((a, b) => (b.fecha > a.fecha ? 1 : -1)).slice(0, 40);
+    const vinculado = m.reembolsa ? await db.obtener('movimientos', m.reembolsa) : null;
+    reembolso = [h('div', { class: 'dia' }, 'Reembolso'),
+      h('div', { class: 'tarjeta' },
+        vinculado ? h('p', { class: 'ok' }, `Devuelve parte de ${vinculado.nombre} (${euros(-vinculado.importe)}, ${nombreDia(vinculado.fecha)})`) : null,
+        h('select', { class: 'campo', 'aria-label': 'Reembolso de un gasto', onchange: async (e) => {
+          const g = gastos.find((x) => x.id === e.target.value);
+          if (!g) return guardar({ reembolsa: null });
+          guardar({ reembolsa: g.id, categoria: g.categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'reembolso' });
+        } }, h('option', { value: '' }, vinculado ? 'Quitar enlace' : 'Es la devolución de un gasto…'),
+          gastos.map((g) => h('option', { value: g.id, selected: g.id === m.reembolsa }, `${nombreDia(g.fecha)} · ${g.nombre} · ${euros(-g.importe)}`))))];
+  }
+
+  // División en partes
+  const partes = m.partes?.length ? m.partes.map((p) => ({ ...p })) : null;
+  const zonaPartes = h('div', { class: 'zona' });
+  function pintarPartes(lista) {
+    const signo = m.importe < 0 ? -1 : 1;
+    const suma = lista.reduce((s, p) => s + Math.abs(p.importe || 0), 0);
+    const resto = Math.abs(m.importe) - suma;
+    const filas = lista.map((p, i) => h('div', { class: 'parte' },
+      h('select', { class: 'campo', 'aria-label': `Categoría de la parte ${i + 1}`, onchange: (e) => { p.categoria = e.target.value; } },
+        visibles.map((c) => h('option', { value: c.id, selected: c.id === p.categoria }, c.nombre))),
+      h('input', { type: 'text', inputmode: 'decimal', class: 'campo importe-parte', 'aria-label': `Importe de la parte ${i + 1}`,
+        value: p.importe ? (Math.abs(p.importe) / 100).toFixed(2).replace('.', ',') : '',
+        onchange: (e) => { const v = leerEuros(e.target.value); p.importe = v === null ? 0 : signo * v; pintarPartes(lista); } })));
+    poner(zonaPartes, filas,
+      h('p', { class: resto === 0 ? 'ok' : 'aviso', id: 'resto' }, resto === 0 ? 'Cuadra con el importe' : `Faltan ${euros(resto)}`),
+      h('div', { class: 'botones' },
+        h('button', { type: 'button', class: 'boton sec-boton', onclick: () => { lista.push({ categoria: lista[0]?.categoria || 'otros', importe: 0 }); pintarPartes(lista); } }, 'Añadir parte'),
+        h('button', { type: 'button', class: 'boton', disabled: resto !== 0 || lista.length < 2, onclick: () => guardar({ partes: lista, categoria: lista[0].categoria, revisado: true, sugerencia: null }) }, 'Guardar división')),
+      m.partes?.length ? h('button', { type: 'button', class: 'enlace', onclick: () => guardar({ partes: null }) }, 'Quitar división') : null);
+  }
+  const abrirDividir = h('button', { type: 'button', class: 'boton sec-boton', onclick: () => {
+    abrirDividir.remove();
+    const base = m.categoria || 'otros';
+    pintarPartes(partes || [{ categoria: base, importe: m.importe }, { categoria: base, importe: 0 }]);
+  } }, 'Dividir entre categorías');
+
+  poner(raiz,
+    h('a', { class: 'enlace', href: '#/movimientos' }, '‹ Movimientos'),
+    h('section', { class: 'tarjeta movimiento' },
+      h('span', { class: 'sec' }, nombreDia(m.fecha)),
+      h('h1', { class: 'comercio' }, m.nombre || m.descripcion),
+      h('span', { class: 'bruto' }, m.descripcion || m.concepto),
+      h('span', { class: 'importe' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true }))),
+    h('a', { class: 'tarjeta fila', href: `#/revisar/${encodeURIComponent(m.id)}` }, ic,
+      h('span', { class: 'txt' }, h('span', { class: 'nom' }, m.partes?.length ? 'Dividido' : cat ? cat.nombre : 'Por revisar'),
+        h('span', { class: 'sub' }, m.partes?.length ? m.partes.map((p) => `${mapa.get(p.categoria)?.nombre} ${euros(Math.abs(p.importe))}`).join(' · ') : 'Cambiar categoría')),
+      icono('M9 5.5 15.5 12 9 18.5')),
+    h('div', { class: 'dia' }, 'Etiquetas'),
+    h('div', { class: 'tarjeta' },
+      h('div', { class: 'chips' }, etiquetas.map((t) => h('button', { type: 'button', class: 'chip etiqueta', 'aria-label': `Quitar etiqueta ${t}`,
+        onclick: () => guardar({ etiquetas: etiquetas.filter((x) => x !== t) }) }, '#' + t + ' ×'))),
+      nuevaEtq),
+    reembolso,
+    h('div', { class: 'dia' }, 'Dividir'),
+    m.partes?.length ? null : abrirDividir,
+    zonaPartes,
+  );
+  if (m.partes?.length) pintarPartes(partes);
+}
