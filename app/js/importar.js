@@ -2,6 +2,7 @@
 
 import { leerXlsx } from './xlsx.js';
 import * as ibercaja from './perfiles/ibercaja.js';
+import { ordenarPorSaldo } from './saldos.js';
 
 export const PERFILES = [ibercaja];
 
@@ -10,7 +11,9 @@ export async function leerFichero(nombre, buffer) {
   const filas = await leerXlsx(buffer);
   const perfil = PERFILES.find((p) => p.reconoce(filas));
   if (!perfil) throw new Error('No reconozco el banco de este fichero');
-  return perfil.leer(filas);
+  const lectura = perfil.leer(filas);
+  const orden = ordenarPorSaldo(lectura.movimientos);
+  return { ...lectura, ...orden, nombrePerfil: perfil.nombre };
 }
 
 // Huella: fecha + importe + descripción + saldo (el saldo separa dos compras iguales el mismo día).
