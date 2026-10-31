@@ -2,29 +2,40 @@
 import * as inicio from './pantallas/inicio.js';
 import * as movimientos from './pantallas/movimientos.js';
 import * as importar from './pantallas/importar.js';
+import * as revisar from './pantallas/revisar.js';
+import * as categorias from './pantallas/categorias.js';
 import { crear } from './pantallas/proximamente.js';
+import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
 
-const RUTAS = { inicio, movimientos, importar, presupuesto: crear('Presupuesto'), patrimonio: crear('Patrimonio') };
+const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto: crear('Presupuesto'), patrimonio: crear('Patrimonio') };
 const raiz = document.getElementById('pantalla');
 
 let turno = 0;
+// Catálogo inicial y recategorización de lo importado antes (o tras cambiar reglas).
+const listo = sembrarCategorias().then(recategorizarPendientes).catch(() => {});
 
 async function navegar() {
   const mio = ++turno;
-  const ruta = (location.hash.replace(/^#\//, '') || 'inicio').split('/')[0];
+  await listo;
+  const [ruta, ...params] = (location.hash.replace(/^#\//, '') || 'inicio').split('/');
   const pantalla = RUTAS[ruta] || inicio;
   document.querySelectorAll('.barra a').forEach((a) => {
     if (a.dataset.ruta === ruta) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   // Se pinta fuera de pantalla y solo se coloca si nadie ha navegado mientras tanto.
   const borrador = document.createElement('div');
-  await pantalla.pintar(borrador);
+  await pantalla.pintar(borrador, params);
   if (mio !== turno) return;
   raiz.replaceChildren(...borrador.childNodes);
   window.scrollTo(0, 0);
 }
 
 window.addEventListener('hashchange', navegar);
+// Pulsar la pestaña en la que ya estás la reinicia (p. ej. volver al inicio de Importar).
+document.querySelector('.barra').addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (a && a.getAttribute('href') === location.hash) navegar();
+});
 navegar();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

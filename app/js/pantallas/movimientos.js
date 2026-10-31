@@ -1,6 +1,7 @@
 // B-008: lista por días, búsqueda y filtros.
 import * as db from '../db.js';
-import { h, poner, icono, ICONOS, nombreDia, filaMovimiento, sinAcentosUI } from '../ui.js';
+import { categorias } from '../clasificador.js';
+import { h, poner, icono, ICONOS, nombreDia, filaMovimiento, sinAcentosUI, mapaCategorias } from '../ui.js';
 
 const FILTROS = [
   ['todos', 'Todos', () => true],
@@ -11,6 +12,7 @@ const FILTROS = [
 
 export async function pintar(raiz) {
   const todos = (await db.todos('movimientos')).sort((a, b) => (b.fecha > a.fecha ? 1 : b.fecha < a.fecha ? -1 : (b.seq ?? 0) - (a.seq ?? 0)));
+  const cats = mapaCategorias(await categorias());
   let filtro = 'todos';
   let texto = '';
   const contenedor = h('div', { class: 'grupos' });
@@ -25,7 +27,7 @@ export async function pintar(raiz) {
 
   function render() {
     const pasa = FILTROS.find((f) => f[0] === filtro)[2];
-    const lista = todos.filter((m) => pasa(m) && (!texto || sinAcentosUI(`${m.descripcion} ${m.concepto} ${m.categoria ?? ''}`).includes(texto)));
+    const lista = todos.filter((m) => pasa(m) && (!texto || sinAcentosUI(`${m.nombre ?? ''} ${m.descripcion} ${m.concepto} ${cats.get(m.categoria)?.nombre ?? ''}`).includes(texto)));
     poner(contenedor, );
     if (!lista.length) {
       contenedor.append(h('p', { class: 'vacio' }, todos.length ? 'Sin resultados' : 'Aún no hay movimientos'));
@@ -40,12 +42,14 @@ export async function pintar(raiz) {
         bloque = h('div', { class: 'lista' });
         contenedor.append(h('div', { class: 'dia' }, nombreDia(dia)), bloque);
       }
-      bloque.append(filaMovimiento(m));
+      bloque.append(filaMovimiento(m, cats));
     }
   }
 
-  poner(raiz, 
+  const pendientes = todos.filter((m) => !m.categoria).length;
+  poner(raiz,
     h('h1', {}, 'Movimientos'),
+    pendientes ? h('a', { class: 'franja', href: '#/revisar' }, h('b', {}, pendientes), h('span', {}, 'Por revisar'), h('span', { class: 'accion' }, 'Revisar')) : null,
     h('label', { class: 'buscar' }, icono(ICONOS.buscar), entrada),
     h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Filtro' }, botones),
     contenedor,

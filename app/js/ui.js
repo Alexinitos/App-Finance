@@ -1,3 +1,5 @@
+import { PENDIENTE } from './categorias.js';
+
 // Utilidades de interfaz: creación de nodos sin innerHTML y formatos de pantalla.
 
 export function h(etiqueta, attrs = {}, ...hijos) {
@@ -61,13 +63,22 @@ export function nombreMovimiento(m) {
   return base.toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
 }
 
-export function filaMovimiento(m) {
-  return h('div', { class: 'fila' },
-    h('span', { class: 'icono' }, icono(ICONOS.revisar)),
-    h('div', { class: 'txt' },
-      h('span', { class: 'nom' }, nombreMovimiento(m)),
-      h('span', { class: 'sub' }, m.categoria || 'Por revisar')),
+// cats: Map id → categoría. Pulsar la fila abre Revisar para ese movimiento.
+export function filaMovimiento(m, cats = new Map(), { enlace = true } = {}) {
+  const cat = (m.categoria && cats.get(m.categoria)) || PENDIENTE;
+  const pendiente = !m.categoria;
+  const ic = h('span', { class: 'icono' }, icono(cat.icono));
+  ic.style.background = cat.fondo;
+  ic.style.color = cat.tinta;
+  const sub = h('span', { class: 'sub' + (pendiente ? ' pendiente' : '') }, pendiente ? (m.sugerencia && cats.get(m.sugerencia) ? `¿${cats.get(m.sugerencia).nombre}?` : 'Por revisar') : cat.nombre);
+  return h(enlace ? 'a' : 'div', { class: 'fila', href: enlace ? `#/revisar/${m.id}` : null },
+    ic,
+    h('div', { class: 'txt' }, h('span', { class: 'nom' }, m.nombre || nombreMovimiento(m)), sub),
     h('span', { class: 'imp' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true })));
+}
+
+export function mapaCategorias(lista) {
+  return new Map(lista.map((c) => [c.id, c]));
 }
 
 export function sinAcentosUI(s) {
