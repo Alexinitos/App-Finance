@@ -1,7 +1,7 @@
 // Capa de datos. Interfaz pequeña e independiente del motor (hoy IndexedDB).
 
 const NOMBRE = 'finanzas';
-const VERSION_BD = 1;
+const VERSION_BD = 2;
 export const ALMACENES = {
   cuentas: { keyPath: 'id' },
   movimientos: { keyPath: 'id', indices: { fecha: 'fecha', lote: 'lote', categoria: 'categoria' } },
@@ -10,6 +10,10 @@ export const ALMACENES = {
   lotes: { keyPath: 'id' },
   presupuestos: { keyPath: 'id' },
   ajustes: { keyPath: 'clave' },
+  // v0.5
+  recurrentes: { keyPath: 'id' },
+  saldos: { keyPath: 'id', indices: { cuenta: 'cuenta' } },
+  objetivos: { keyPath: 'id' },
 };
 
 let conexion = null;
@@ -86,4 +90,40 @@ export async function deshacerLote(idLote) {
   for (const id of ids) tx.objectStore('movimientos').delete(id);
   tx.objectStore('lotes').delete(idLote);
   return fin(tx);
+}
+
+export async function vaciar(almacen) {
+  const bd = await abrir();
+  const tx = bd.transaction(almacen, 'readwrite');
+  tx.objectStore(almacen).clear();
+  return fin(tx);
+}
+
+// Todo el contenido, para la copia de seguridad.
+export async function volcar() {
+  const datos = {};
+  for (const a of Object.keys(ALMACENES)) datos[a] = await todos(a);
+  return datos;
+}
+
+// Restaura una copia. modo 'reemplazar' vacía antes; 'fusionar' solo añade lo que falta.
+export async function restaurar(datos, modo) {
+  const bd = await abrir();
+  const nombres = Object.keys(ALMACENES).filter((a) => Array.isArray(datos[a]));
+  const existentes = {};
+  if (modo === 'fusionar') for (const a of nombres) existentes[a] = new Set(await prom(bd.transaction(a).objectStore(a).getAllKeys()));
+  const tx = bd.transaction(nombres, 'readwrite');
+  let n = 0;
+  for (const a of nombres) {
+    const al = tx.objectStore(a);
+    if (modo === 'reemplazar') al.clear();
+    const clave = ALMACENES[a].keyPath;
+    for (const r of datos[a]) {
+      if (modo === 'fusionar' && existentes[a].has(r[clave])) continue;
+      al.put(r);
+      n++;
+    }
+  }
+  await fin(tx);
+  return n;
 }
