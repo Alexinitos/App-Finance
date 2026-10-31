@@ -15,8 +15,11 @@ def test_importar_ver_buscar_y_deshacer(pagina, tmp_path):
     assert pagina.inner_text(".n-nuevos") == str(len(MOVS))
     assert pagina.inner_text(".n-repetidos") == "0"
     assert pagina.get_by_text("El saldo cuadra").is_visible()
+    assert pagina.inner_text(".n-revisar") == "4"  # la nómina se categoriza sola
     pagina.get_by_role("button", name=f"Importar {len(MOVS)} movimientos").click()
-    pagina.wait_for_url("**#/movimientos")
+    pagina.wait_for_url("**#/revisar")
+    pagina.wait_for_selector(".movimiento")
+    pagina.goto(pagina.url.split("#")[0] + "#/movimientos")
     pagina.wait_for_selector(".fila")
     assert pagina.locator(".fila").count() == len(MOVS)
     # Más reciente arriba y gastos sin signo, ingresos con +.
@@ -36,6 +39,7 @@ def test_importar_ver_buscar_y_deshacer(pagina, tmp_path):
 
     # Deshacer el lote deja la base vacía.
     pagina.get_by_role("button", name="Cancelar").click()
+    pagina.wait_for_selector("text=Deshacer")
     pagina.get_by_role("button", name="Deshacer").click()
     pagina.goto(pagina.url.split("#")[0] + "#/movimientos")
     pagina.wait_for_selector(".vacio")

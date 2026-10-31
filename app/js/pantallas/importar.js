@@ -1,18 +1,19 @@
 // B-007: elegir fichero, vista previa, confirmar y deshacer lotes.
 import * as db from '../db.js';
 import { leerFichero, clasificar } from '../importar.js';
-import { h, poner, icono, ICONOS, euros, filaMovimiento, hoyISO, nombreDia } from '../ui.js';
+import { categorizarNuevos, cargarBiblioteca, categorias } from '../clasificador.js';
+import { h, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias } from '../ui.js';
 
 export async function pintar(raiz) {
   const zona = h('div', { class: 'zona' });
-  const entrada = h('input', { type: 'file', accept: '.xlsx', class: 'oculto', id: 'fichero',
+  const entrada = h('input', { type: 'file', accept: '.xlsx,.xlsm', class: 'oculto', id: 'fichero',
     onchange: (e) => e.target.files[0] && previsualizar(e.target.files[0]) });
 
   async function inicio() {
     const lotes = (await db.todos('lotes')).sort((a, b) => (b.creado > a.creado ? 1 : -1));
-    poner(zona, 
+    poner(zona,
       h('label', { for: 'fichero', class: 'boton' }, 'Elegir extracto'),
-      h('p', { class: 'pie' }, 'Ibercaja: Detalle de movimientos de cuenta (.xlsx)'),
+      h('p', { class: 'pie' }, 'Extracto de Ibercaja (.xlsx) o tu Excel con la hoja Base de Mapeo'),
       lotes.length ? h('div', { class: 'dia' }, 'Importaciones') : null,
       lotes.length ? h('div', { class: 'lista' }, lotes.map((l) => h('div', { class: 'fila' },
         h('span', { class: 'icono', style: null }, icono(ICONOS.bajar)),
@@ -33,7 +34,12 @@ export async function pintar(raiz) {
       entrada.value = '';
       return;
     }
-    const { nuevos, repetidos } = await clasificar(lectura, async (id) => !!(await db.obtener('movimientos', id)));
+    if (lectura.tipo === 'biblioteca') return previsualizarBiblioteca(fichero, lectura);
+    const clas = await clasificar(lectura, async (id) => !!(await db.obtener('movimientos', id)));
+    const repetidos = clas.repetidos;
+    const nuevos = await categorizarNuevos(clas.nuevos);
+    const porRevisar = nuevos.filter((m) => !m.categoria).length;
+    const cats = mapaCategorias(await categorias());
     const estadoSaldo = lectura.cuadra === false
       ? h('p', { class: 'aviso' }, icono(ICONOS.aviso), `El saldo no cuadra (${lectura.diasSinCuadrar.length} días)`)
       : h('p', { class: 'ok' }, icono(ICONOS.ok), 'El saldo cuadra');
@@ -44,18 +50,35 @@ export async function pintar(raiz) {
         await db.guardarLote({ id: 'L' + Date.now(), creado: new Date().toISOString(), banco: lectura.banco,
           fichero: fichero.name, n: nuevos.length, desde: fechas[0], hasta: fechas[fechas.length - 1] }, nuevos);
         await db.guardar('ajustes', { clave: 'ultimaImportacion', valor: hoyISO() });
-        location.hash = '#/movimientos';
+        location.hash = porRevisar ? '#/revisar' : '#/movimientos';
       } }, nuevos.length ? `Importar ${nuevos.length} movimientos` : 'Nada nuevo que importar');
-    poner(zona, 
+    poner(zona,
       h('section', { class: 'tarjeta' }, h('h2', {}, lectura.nombrePerfil), h('p', { class: 'sec' }, fichero.name), estadoSaldo,
         lectura.errores.length ? h('p', { class: 'aviso' }, icono(ICONOS.aviso), `${lectura.errores.length} filas sin leer`) : null),
       h('div', { class: 'cifras' },
         h('div', {}, h('b', { class: 'n-nuevos' }, nuevos.length), h('span', {}, 'nuevos')),
-        h('div', {}, h('b', { class: 'n-repetidos' }, repetidos.length), h('span', {}, 'repetidos'))),
+        h('div', {}, h('b', { class: 'n-repetidos' }, repetidos.length), h('span', {}, 'repetidos')),
+        h('div', {}, h('b', { class: 'n-revisar' }, porRevisar), h('span', {}, 'por revisar'))),
       confirmar,
-      nuevos.length ? h('div', { class: 'lista' }, nuevos.slice(-8).reverse().map(filaMovimiento)) : null,
+      nuevos.length ? h('div', { class: 'lista' }, nuevos.slice(-8).reverse().map((m) => filaMovimiento(m, cats, { enlace: false }))) : null,
       h('button', { type: 'button', class: 'enlace', onclick: () => { entrada.value = ''; inicio(); } }, 'Cancelar'),
     );
+  }
+
+  async function previsualizarBiblioteca(fichero, lectura) {
+    const boton = h('button', { type: 'button', class: 'boton', onclick: async () => {
+      boton.disabled = true;
+      const r = await cargarBiblioteca(lectura.entradas);
+      poner(zona, h('p', { class: 'ok' }, icono(ICONOS.ok), `${r.reglas} comercios en tu biblioteca`),
+        h('p', { class: 'sec' }, `${r.recategorizados} movimientos actualizados`),
+        h('a', { class: 'boton', href: '#/revisar' }, 'Revisar pendientes'));
+    } }, `Añadir ${lectura.entradas.length} comercios`);
+    poner(zona,
+      h('section', { class: 'tarjeta' }, h('h2', {}, 'Biblioteca de categorías'), h('p', { class: 'sec' }, fichero.name),
+        h('p', { class: 'sec' }, `${lectura.omitidas} filas omitidas (Bizum, transferencias, nóminas)`)),
+      h('div', { class: 'cifras' }, h('div', {}, h('b', { class: 'n-biblioteca' }, lectura.entradas.length), h('span', {}, 'comercios'))),
+      boton,
+      h('button', { type: 'button', class: 'enlace', onclick: () => { entrada.value = ''; inicio(); } }, 'Cancelar'));
   }
 
   poner(raiz, h('h1', {}, 'Importar'), entrada, zona);
