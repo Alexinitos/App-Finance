@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { crearCopia, entregar, marcarCopia, restaurarCopia, esCopia } from '../copia.js';
 import { tienePin, establecerPin, quitarPin, minutosBloqueo } from '../bloqueo.js';
-import { h, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos } from '../ui.js';
+import { h, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos, aplicarTema } from '../ui.js';
 import { VERSION } from '../version.js';
 
 function seccion(titulo, ...hijos) {
@@ -76,6 +76,11 @@ export async function pintar(raiz) {
   const ocultar = h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: importesOcultos(), 'aria-label': 'Ocultar importes',
     onchange: async (e) => { await db.guardar('ajustes', { clave: 'ocultos', valor: e.target.checked }); setOcultos(e.target.checked); } });
 
+  const tema = (await db.obtener('ajustes', 'tema'))?.valor || 'auto';
+  const botonesTema = [['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([id, t]) => h('button', { type: 'button', 'aria-pressed': String(tema === id),
+    onclick: async () => { aplicarTema(id); await db.guardar('ajustes', { clave: 'tema', valor: id }); botonesTema.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id))); } }, t));
+  botonesTema.forEach((b, i) => { b.dataset.id = ['auto', 'claro', 'oscuro'][i]; });
+
   const borrarTxt = h('input', { type: 'text', class: 'campo', placeholder: 'Escribe BORRAR', 'aria-label': 'Confirmar borrado' });
 
   poner(raiz,
@@ -85,6 +90,7 @@ export async function pintar(raiz) {
       h('p', { class: ultimaCopia ? 'sec' : 'aviso' }, ultimaCopia ? `Última copia: ${nombreDia(ultimaCopia)}` : 'Aún no has hecho ninguna copia'),
       h('p', { class: 'pie izq' }, 'Se cifra con tu contraseña. Guárdala en Archivos o iCloud; sin la contraseña no se puede abrir.'),
       zonaCopia),
+    seccion('Apariencia', h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Tema' }, botonesTema)),
     seccion('Seguridad',
       h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'PIN'), h('span', { class: 'sub' }, pin ? 'Activado' : 'Desactivado')),
         pin ? h('button', { type: 'button', class: 'enlace', onclick: async () => { await quitarPin(); refrescar(); } }, 'Quitar')

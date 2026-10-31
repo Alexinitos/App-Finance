@@ -41,3 +41,10 @@ def pagina(navegador, servidor):
     page.errores = errores
     yield page
     ctx.close()
+
+
+def ir_a(pagina, ruta):
+    """Navega a #/ruta y espera a que la pantalla esté colocada (hay transiciones entre pantallas)."""
+    base = pagina.url.split("#")[0]
+    pagina.goto(base + "#/" + ruta)
+    pagina.locator(f'body[data-ruta="#/{ruta}"]').wait_for(state="attached")

@@ -13,7 +13,7 @@ import * as recurrentes from './pantallas/recurrentes.js';
 import * as patrimonio from './pantallas/patrimonio.js';
 import * as analisis from './pantallas/analisis.js';
 import { bloquear, vigilar } from './bloqueo.js';
-import { setOcultos } from './ui.js';
+import { setOcultos, aplicarTema } from './ui.js';
 import * as db from './db.js';
 import { VERSION } from './version.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
@@ -32,6 +32,7 @@ const listo = sembrarCategorias()
     await db.guardar('ajustes', { clave: 'recategorizado', valor: VERSION });
   })
   .then(async () => setOcultos((await db.obtener('ajustes', 'ocultos'))?.valor))
+  .then(async () => aplicarTema((await db.obtener('ajustes', 'tema'))?.valor || 'auto'))
   .catch(() => {});
 // B-026: PIN al abrir y al volver tras unos minutos.
 listo.then(bloquear);
@@ -47,10 +48,23 @@ async function navegar() {
   });
   // Se pinta fuera de pantalla y solo se coloca si nadie ha navegado mientras tanto.
   const borrador = document.createElement('div');
+  const inicio = performance.now();
   await pantalla.pintar(borrador, params);
+  const rapida = performance.now() - inicio < 100;
   if (mio !== turno) return;
-  raiz.replaceChildren(...borrador.childNodes);
-  if (location.hash !== ultimaRuta) window.scrollTo(0, 0); // al refrescar la misma pantalla se mantiene el scroll
+  const cambio = location.hash !== ultimaRuta;
+  const colocar = () => {
+    raiz.replaceChildren(...borrador.childNodes);
+    document.body.dataset.ruta = location.hash; // pantalla colocada (lo usan las pruebas)
+    if (cambio) window.scrollTo(0, 0); // al refrescar la misma pantalla se mantiene el scroll
+  };
+  // Transición suave entre pantallas donde el navegador la soporta (no al refrescar la misma).
+  // Solo si la pantalla se ha preparado rápido: con muchos datos se muestra sin esperar a la animación.
+  if (cambio && rapida && ultimaRuta !== null && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const t = document.startViewTransition(colocar);
+    // Si se navega muy rápido el navegador salta la animación: no es un error.
+    for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch(() => {});
+  } else colocar();
   ultimaRuta = location.hash;
 }
 
@@ -60,6 +74,7 @@ document.querySelector('.barra').addEventListener('click', (e) => {
   const a = e.target.closest('a');
   if (a && a.getAttribute('href') === location.hash) navegar();
 });
+aplicarTema();
 navegar();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

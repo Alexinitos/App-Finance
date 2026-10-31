@@ -29,3 +29,12 @@ Arreglos hechos en la revisión:
 - El PIN es una pantalla de privacidad: la base de datos del navegador no va cifrada.
 - El aviso de Cloudflare en GitHub sigue en rojo aunque la publicación funciona; falta ver su registro.
 - La medición de acierto de la categorización (B-016) espera a que se revisen los meses de agosto a octubre.
+
+# Revisión v0.7.0 (31-10-2026)
+
+- 47 pruebas automáticas en verde (+2 locales con datos reales).
+- Rendimiento con 10.000 movimientos: arranque 0,38 s; Análisis 0,35 s; resto < 0,2 s; búsqueda 0,31 s.
+- Hallazgo: la transición entre pantallas retrasaba Análisis hasta 0,8 s con muchos datos. Ahora solo se anima si la pantalla se prepara en menos de 100 ms, y no se anima con "reducir movimiento".
+- Hallazgo: si se navegaba muy rápido, el navegador cancelaba la transición y quedaba un error en consola. Corregido.
+- Barrido de 14 pantallas a 390 y 1.280 px, tema claro y oscuro: sin errores, sin desbordamiento, controles con nombre accesible.
+- Sin conexión: 43 ficheros en caché (incluidos los iconos); la app abre con la red cortada.
