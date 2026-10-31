@@ -1,6 +1,6 @@
 'use strict';
 // Subir CACHE en cada versión (lista de cierre).
-const CACHE = 'finanzas-v0.5.0';
+const CACHE = 'finanzas-v0.5.1';
 const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'js/app.js',
   'js/biblioteca.js',

@@ -151,3 +151,18 @@ def test_cobertura_real(pagina):
     pendientes = int(pagina.inner_text(".n-revisar"))
     print(f"\nAsignados solos: {261 - pendientes} de 261 ({(261 - pendientes) / 261:.0%})")
     assert pendientes <= 160
+
+
+def test_revisar_muestra_detalles(pagina, tmp_path):
+    f = tmp_path / "e.xlsx"
+    f.write_bytes(ibercaja_raw())
+    pagina.goto(pagina.url.split("#")[0] + "#/importar")
+    pagina.set_input_files("#fichero", str(f))
+    pagina.get_by_role("button", name=f"Importar {len(MOVS)} movimientos").click()
+    pagina.wait_for_selector(".movimiento")
+    pagina.get_by_text("Mostrar detalles").click()
+    det = pagina.locator(".detalles")
+    from playwright.sync_api import expect
+    expect(det).to_contain_text("Tipo en el banco")
+    expect(det).to_contain_text("Saldo después")
+    expect(det).to_contain_text("Otras veces1 · media 20,63 €")

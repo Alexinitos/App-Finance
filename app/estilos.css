@@ -195,3 +195,10 @@ html.bloqueada main,html.bloqueada .barra{visibility:hidden}
   main:has(> .hero) > .cabecera,main:has(> .hero) > .pie{grid-column:1 / -1}
 }
 @media (min-width:1024px) and (max-width:1320px){main{margin-left:236px}}
+.detalles{padding:4px 16px}
+.detalles summary{color:var(--azul);font-size:15px;min-height:44px;display:flex;align-items:center;cursor:pointer;list-style:none}
+.detalles summary::-webkit-details-marker{display:none}
+.detalles[open] summary{color:var(--sec)}
+.dato{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--linea);font-size:15px}
+.dato span:last-child{text-align:right;word-break:break-word}
+.otros{display:flex;flex-direction:column;gap:6px;padding:4px 0 12px;font-size:15px}

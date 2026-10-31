@@ -3,6 +3,30 @@ import * as db from '../db.js';
 import { categorias, confirmar, preguntarSiempre } from '../clasificador.js';
 import { h, poner, icono, euros, nombreDia, mapaCategorias } from '../ui.js';
 
+const MOTIVO = {
+  regla: 'Tienes una regla para este comercio', concepto: 'Por el tipo de movimiento del banco', traspaso: 'Transferencia entre tus cuentas',
+  biblioteca: 'Está en tu biblioteca del Excel', historial: 'Así lo categorizaste otras veces', comun: 'Comercio conocido',
+  parecido: 'Se parece a un comercio que ya categorizaste', pista: 'Por palabras del concepto o del nombre', preguntar: 'Pediste que te preguntara siempre',
+};
+
+// Detalles del movimiento: datos del banco, motivo de la propuesta y movimientos parecidos.
+function detalles(m, todos, mapa) {
+  const otros = todos.filter((x) => x.id !== m.id && x.comercio === m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio || ''))
+    .sort((a, b) => (b.fecha > a.fecha ? 1 : -1));
+  const media = otros.length ? Math.round(otros.reduce((s, x) => s + Math.abs(x.importe), 0) / otros.length) : null;
+  const dato = (k, v) => (v ? h('div', { class: 'dato' }, h('span', { class: 'sec' }, k), h('span', {}, v)) : null);
+  return h('details', { class: 'tarjeta detalles' }, h('summary', {}, 'Mostrar detalles'),
+    dato('Tipo en el banco', m.concepto),
+    dato('Texto completo', m.descripcion),
+    dato('Fecha valor', m.fechaValor && m.fechaValor !== m.fecha ? nombreDia(m.fechaValor) : null),
+    dato('Referencia', m.referencia && m.referencia !== '0' ? m.referencia : null),
+    dato('Saldo después', Number.isInteger(m.saldo) ? euros(m.saldo) : null),
+    dato('Propuesta', m.sugerencia || m.categoria ? `${MOTIVO[m.motivo] || 'Sin motivo'}${m.confianza ? ' · ' + CONFIANZA[m.confianza][0].toLowerCase() : ''}` : 'Sin pistas: es la primera vez'),
+    otros.length ? dato('Otras veces', `${otros.length} · media ${euros(media)}`) : null,
+    otros.length ? h('div', { class: 'otros' }, otros.slice(0, 4).map((x) => h('div', { class: 'linea' },
+      h('span', {}, `${nombreDia(x.fecha)} · ${euros(Math.abs(x.importe))}`), h('span', { class: 'sec' }, mapa.get(x.categoria)?.nombre || (x.sugerencia ? `¿${mapa.get(x.sugerencia)?.nombre}?` : 'Por revisar'))))) : null);
+}
+
 const CONFIANZA = { alta: ['Casi seguro', 'verde'], media: ['Probable', 'azul'], baja: ['Dudoso', 'naranja'] };
 
 export async function pintar(raiz, [idUnico] = []) {
@@ -25,6 +49,7 @@ export async function pintar(raiz, [idUnico] = []) {
   const usos = new Map();
   for (const m of await db.todos('movimientos')) if (m.categoria) usos.set(m.categoria, (usos.get(m.categoria) || 0) + 1);
 
+  const todosMovs = await db.todos('movimientos');
   let lista = await cola();
   const total = lista.length;
   let hechos = 0;
@@ -87,6 +112,7 @@ export async function pintar(raiz, [idUnico] = []) {
         h('span', { class: 'bruto' }, m.descripcion || m.concepto),
         h('span', { class: 'importe' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true })),
         repetidos > 1 ? h('span', { class: 'sec' }, `${repetidos} pendientes de este comercio`) : null),
+      detalles(m, todosMovs, mapa),
       h('div', { class: 'cabecera-cat' }, titulo, nivel),
       h('div', { class: 'chips' }, chips, selector),
       puedeRecordar ? h('label', { class: 'tarjeta fila interruptor-fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Recordar para ${m.nombre}`)), recordar) : null,
