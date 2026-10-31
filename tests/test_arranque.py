@@ -1,16 +1,21 @@
-"""Prueba mínima: la página carga y muestra la versión."""
+"""La app arranca sin errores, muestra la versión y el service worker cachea ficheros que existen."""
 import pathlib
-from playwright.sync_api import sync_playwright
+import re
 
-APP = pathlib.Path(__file__).resolve().parent.parent / "app" / "index.html"
+APP = pathlib.Path(__file__).resolve().parent.parent / "app"
 
-def test_carga_y_version():
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        page = b.new_page()
-        errores = []
-        page.on("pageerror", lambda e: errores.append(str(e)))
-        page.goto(APP.as_uri())
-        assert page.inner_text("#v") == "0.1.0"
-        assert not errores
-        b.close()
+
+def test_carga_y_version(pagina):
+    pagina.wait_for_selector("#v")
+    version = (APP / "js" / "version.js").read_text()
+    assert pagina.inner_text("#v") in version
+    assert not pagina.errores
+
+
+def test_cache_del_service_worker():
+    sw = (APP / "sw.js").read_text()
+    version = re.search(r"VERSION = '([\d.]+)'", (APP / "js" / "version.js").read_text()).group(1)
+    assert f"finanzas-v{version}" in sw, "Sube CACHE en sw.js al cambiar de versión"
+    listados = set(re.findall(r"'((?:js/)[^']+\.js)'", sw))
+    reales = {str(p.relative_to(APP)) for p in (APP / "js").rglob("*.js")}
+    assert listados == reales, f"Faltan o sobran en sw.js: {listados ^ reales}"

@@ -12,8 +12,11 @@ APP = pathlib.Path(__file__).resolve().parent.parent / "app"
 @pytest.fixture(scope="session")
 def servidor():
     """Sirve app/ por HTTP en localhost (contexto seguro: crypto.subtle e IndexedDB)."""
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(APP))
-    handler.log_message = lambda *a, **k: None
+    class Silencioso(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+    handler = functools.partial(Silencioso, directory=str(APP))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_port}"
