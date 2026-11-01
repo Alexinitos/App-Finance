@@ -54,7 +54,8 @@ export function detectarTitular(movimientos) {
 // contexto: { reglas: [{clave, categoria, origen}], historial: Map(clave → Map(cat → n)), titular }
 export function categorizar(m, ctx) {
   const com = normalizarComercio(m.descripcion, m.concepto);
-  const r = (categoria, confianza, motivo) => ({ comercio: com.clave, nombre: com.nombre, categoria, confianza, motivo });
+  const nombre = ctx.alias?.get(com.clave) || com.nombre;
+  const r = (categoria, confianza, motivo) => ({ comercio: com.clave, nombre, categoria, confianza, motivo });
   const CON = String(m.concepto || '').toUpperCase();
 
   // Reglas del usuario: primero las de rango de importe que encajan, luego la general.
@@ -84,7 +85,7 @@ export function categorizar(m, ctx) {
   }
 
   if (!com.persona) {
-    const personal = buscar(com.clave, ctx.reglas.filter((x) => x.origen === 'excel'));
+    const personal = buscar(com.clave, ctx.excel || ctx.reglas.filter((x) => x.origen === 'excel'));
     if (personal && personal.clave === com.clave) return r(personal.categoria, 'alta', 'biblioteca');
 
     const h = ctx.historial.get(com.clave);

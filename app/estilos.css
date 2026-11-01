@@ -283,3 +283,17 @@ html.oscuro .toast{background:#3A3A3C}
 @media (prefers-reduced-motion:no-preference){
   ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
 }
+/* v0.8 */
+.menu .fila{padding:8px 16px;min-height:52px}
+.menu .fila > svg:last-child{color:var(--ter);width:18px;height:18px}
+.icono.pequeno-m{width:30px;height:30px;border-radius:8px}
+.icono.pequeno-m svg{width:18px;height:18px;stroke-width:2}
+html.oscuro .icono.pequeno-m svg{filter:none}
+.campo.area{resize:vertical;min-height:80px;font-family:inherit}
+.idea .marca{width:22px;height:22px;flex:none;accent-color:var(--verde)}
+.idea.hecha .texto-idea{text-decoration:line-through;color:var(--ter)}
+.texto-idea{white-space:normal!important}
+.comercio-fila{width:100%;text-align:left;font:inherit;color:inherit}
+.der{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}
+.pequeno-txt{font-size:12px}
+.editar-comercio .bruto{font-size:13px;color:var(--ter);word-break:break-word}

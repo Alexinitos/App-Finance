@@ -23,13 +23,13 @@ def test_iconos_y_manifiesto():
 
 
 def test_tema_oscuro(pagina):
-    ir_a(pagina, "ajustes")
+    ir_a(pagina, "ajustes/apariencia")
     pagina.get_by_role("button", name="Oscuro").click()
     fondo = pagina.evaluate("getComputedStyle(document.body).backgroundColor")
     assert fondo == "rgb(0, 0, 0)" and pagina.evaluate("document.documentElement.classList.contains('oscuro')")
     pagina.wait_for_timeout(300)  # la preferencia se guarda justo después de aplicarse
     pagina.reload()
-    pagina.locator('body[data-ruta="#/ajustes"]').wait_for(state="attached")
+    pagina.locator('body[data-ruta="#/ajustes/apariencia"]').wait_for(state="attached")
     expect(pagina.locator("html")).to_have_class(__import__("re").compile("oscuro"))
     assert pagina.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
     pagina.get_by_role("button", name="Claro").click()
@@ -61,11 +61,11 @@ def test_deshacer_en_revisar(pagina, tmp_path):
     hoja = pagina.get_by_role("dialog", name="Elige categoría")
     hoja.get_by_label("Buscar categoría").fill("super")
     hoja.get_by_role("button", name="Supermercado").click()
-    pagina.get_by_role("button", name="Confirmar").click()
+    pagina.get_by_role("button", name="Confirmar 2").click()
     aviso = pagina.locator(".toast.visible")
-    expect(aviso).to_contain_text("Guardado en Supermercado")
+    expect(aviso).to_contain_text("2 movimientos en Supermercado")
     aviso.get_by_role("button", name="Deshacer").click()
-    expect(pagina.locator(".cuenta")).to_have_text("1 de 4")
+    expect(pagina.locator(".cuenta")).to_have_text("1 de 3")
     estado = pagina.evaluate("""async () => {
       const db = await import('/js/db.js');
       const ms = await db.todos('movimientos');

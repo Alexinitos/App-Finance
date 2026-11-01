@@ -1,6 +1,6 @@
-// B-013 / B-014: una tarjeta por movimiento; propuesta, alternativas y "Recordar para".
+// B-013 / B-014 / v0.8: revisar por grupos de movimientos iguales; propuesta, alternativas y "Recordar para".
 import * as db from '../db.js';
-import { categorias, confirmar, preguntarSiempre } from '../clasificador.js';
+import { categorias, confirmarGrupo, preguntarSiempre } from '../clasificador.js';
 import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria } from '../ui.js';
 
 const MOTIVO = {
@@ -10,12 +10,14 @@ const MOTIVO = {
 };
 
 // Detalles del movimiento: datos del banco, motivo de la propuesta y movimientos parecidos.
-function detalles(m, todos, mapa) {
+function detalles(m, todos, mapa, grupo = [m]) {
   const otros = todos.filter((x) => x.id !== m.id && x.comercio === m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio || ''))
     .sort((a, b) => (b.fecha > a.fecha ? 1 : -1));
   const media = otros.length ? Math.round(otros.reduce((s, x) => s + Math.abs(x.importe), 0) / otros.length) : null;
   const dato = (k, v) => (v ? h('div', { class: 'dato' }, h('span', { class: 'sec' }, k), h('span', {}, v)) : null);
   return h('details', { class: 'tarjeta detalles' }, h('summary', {}, 'Mostrar detalles'),
+    grupo.length > 1 ? h('div', { class: 'otros' }, h('span', { class: 'sec' }, 'En este grupo'), grupo.map((x) => h('div', { class: 'linea' },
+      h('span', {}, nombreDia(x.fecha)), h('span', {}, euros(Math.abs(x.importe)))))) : null,
     dato('Tipo en el banco', m.concepto),
     dato('Texto completo', m.descripcion),
     dato('Fecha valor', m.fechaValor && m.fechaValor !== m.fecha ? nombreDia(m.fechaValor) : null),
@@ -29,50 +31,83 @@ function detalles(m, todos, mapa) {
 
 const CONFIANZA = { alta: ['Casi seguro', 'verde'], media: ['Probable', 'azul'], baja: ['Dudoso', 'naranja'] };
 
+
+// Movimientos iguales: mismo comercio; Bizum y transferencias, mismo texto exacto.
+export function claveGrupo(m) {
+  if (m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio)) return 'c:' + m.comercio;
+  return 't:' + String(m.descripcion || m.concepto || m.id).toUpperCase().replace(/\s+/g, ' ').trim() + '|' + Math.sign(m.importe);
+}
+
+export function agrupar(pendientes) {
+  const grupos = new Map();
+  for (const m of pendientes) {
+    const k = claveGrupo(m);
+    if (!grupos.has(k)) grupos.set(k, { clave: k, movs: [] });
+    grupos.get(k).movs.push(m);
+  }
+  for (const g of grupos.values()) {
+    g.movs.sort((a, b) => (b.fecha > a.fecha ? 1 : -1));
+    const sug = new Map();
+    for (const m of g.movs) if (m.sugerencia) sug.set(m.sugerencia, (sug.get(m.sugerencia) || 0) + 1);
+    g.sugerencia = [...sug.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    g.confianza = g.movs.find((m) => m.sugerencia === g.sugerencia)?.confianza || null;
+    g.total = g.movs.reduce((s, m) => s + m.importe, 0);
+  }
+  // Los grupos más grandes primero: una respuesta categoriza más movimientos.
+  return [...grupos.values()].sort((a, b) => b.movs.length - a.movs.length || (b.movs[0].fecha > a.movs[0].fecha ? 1 : -1));
+}
+
 export async function pintar(raiz, [idUnico] = []) {
   const cats = await categorias();
   const mapa = mapaCategorias(cats);
   const visibles = cats.filter((c) => !c.oculta);
+  let todosMovs = await db.todos('movimientos');
 
-  // Cola: comercios más repetidos primero (enseñar uno categoriza muchos), luego los más recientes.
-  async function cola() {
-    if (idUnico) return [await db.obtener('movimientos', decodeURIComponent(idUnico))].filter(Boolean);
-    const pend = (await db.todos('movimientos')).filter((m) => !m.categoria);
-    const freq = new Map();
-    // Bizum y transferencias no se agrupan: cada uno es distinto.
-    const grupo = (m) => (/^(BIZUM|TRANSFERENCIA)/.test(m.comercio) ? m.id : m.comercio);
-    for (const m of pend) freq.set(grupo(m), (freq.get(grupo(m)) || 0) + 1);
-    return pend.sort((a, b) => (freq.get(grupo(b)) - freq.get(grupo(a))) || (b.fecha > a.fecha ? 1 : -1));
+  async function cargarCola() {
+    if (idUnico) {
+      const m = await db.obtener('movimientos', decodeURIComponent(idUnico));
+      return m ? [{ clave: 'u', movs: [m], sugerencia: m.categoria || m.sugerencia, confianza: m.confianza, total: m.importe }] : [];
+    }
+    return agrupar(todosMovs.filter((m) => !m.categoria));
   }
 
-  // Categorías más usadas, para las alternativas rápidas.
   const usos = new Map();
-  for (const m of await db.todos('movimientos')) if (m.categoria) usos.set(m.categoria, (usos.get(m.categoria) || 0) + 1);
+  for (const m of todosMovs) if (m.categoria) usos.set(m.categoria, (usos.get(m.categoria) || 0) + 1);
 
-  const todosMovs = await db.todos('movimientos');
-  let lista = await cola();
-  const total = lista.length;
+  let cola = await cargarCola();
   let hechos = 0;
   const zona = h('div', { class: 'zona' });
   const progreso = h('span', { class: 'sec cuenta' });
   const barra = h('div', { class: 'progreso' }, h('div'));
+  let teclas = null;
+
+  // Tras guardar en segundo plano: quita lo que ya no está pendiente y añade lo nuevo, respetando el orden actual.
+  async function sincronizar() {
+    todosMovs = await db.todos('movimientos');
+    const nuevos = await cargarCola();
+    const porClave = new Map(nuevos.map((g) => [g.clave, g]));
+    const orden = cola.map((g) => porClave.get(g.clave)).filter(Boolean);
+    const vistos = new Set(orden.map((g) => g.clave));
+    cola = orden.concat(nuevos.filter((g) => !vistos.has(g.clave)));
+  }
 
   function siguiente() {
-    if (!lista.length) {
+    if (teclas) document.removeEventListener('keydown', teclas);
+    if (!cola.length) {
       poner(zona, h('div', { class: 'vacio' }, h('div', { class: 'icono grande-ok' }, icono('m5 12.5 4.5 4.5L19 7.5')), h('p', {}, idUnico ? 'Guardado' : 'Todo revisado')),
         h('a', { class: 'boton', href: idUnico ? '#/movimientos' : '#/inicio' }, 'Hecho'));
       progreso.textContent = '';
       barra.hidden = true;
       return;
     }
-    const m = lista[0];
+    const g = cola[0];
+    const m = g.movs[0];
     if (!idUnico) {
-      progreso.textContent = `${hechos + 1} de ${total}`;
-      barra.firstChild.style.width = Math.round((hechos / Math.max(total, 1)) * 100) + '%';
+      progreso.textContent = `${hechos + 1} de ${hechos + cola.length}`;
+      barra.firstChild.style.width = Math.round((hechos / Math.max(hechos + cola.length, 1)) * 100) + '%';
     } else barra.hidden = true;
-    let elegida = m.categoria || m.sugerencia || null;
+    let elegida = idUnico ? (m.categoria || m.sugerencia || null) : g.sugerencia;
     const puedeRecordar = m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio);
-    const repetidos = puedeRecordar ? lista.filter((x) => x.comercio === m.comercio).length : 0;
 
     const titulo = h('h2', { class: 'cat-elegida' });
     const nivel = h('span', { class: 'nivel' });
@@ -81,54 +116,85 @@ export async function pintar(raiz, [idUnico] = []) {
       const ic = h('span', { class: 'icono' }, icono(c ? c.icono : 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01'));
       if (c) { ic.style.background = c.fondo; ic.style.color = c.tinta; }
       poner(titulo, ic, h('span', {}, c ? c.nombre : 'Elige categoría'));
-      const conf = elegida && elegida === m.sugerencia ? CONFIANZA[m.confianza] : null;
+      const conf = elegida && elegida === g.sugerencia ? CONFIANZA[g.confianza] : null;
       nivel.textContent = conf ? conf[0] : '';
       nivel.dataset.tono = conf ? conf[1] : '';
       chips.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === elegida)));
       ok.disabled = !elegida;
     }
-    const alternativas = [...new Set([m.sugerencia, ...[...usos.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]), 'supermercado', 'restaurante', 'bar', 'otros'])]
-      .filter((id) => id && mapa.has(id) && (id === m.sugerencia || mapa.get(id).tipo !== 'traspaso')).slice(0, 6);
-    const chips = alternativas.map((id) => h('button', { type: 'button', class: 'chip', 'data-id': id,
+    const alternativas = [...new Set([g.sugerencia, ...[...usos.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]), 'supermercado', 'restaurante', 'bar', 'otros'])]
+      .filter((id) => id && mapa.has(id) && (id === g.sugerencia || mapa.get(id).tipo !== 'traspaso')).slice(0, 6);
+    const chips = alternativas.map((id, i) => h('button', { type: 'button', class: 'chip', 'data-id': id, title: `Tecla ${i + 1}`,
       onclick: () => { elegida = id; pintarElegida(); } }, mapa.get(id).nombre));
-    const selector = h('button', { type: 'button', class: 'chip otra', 'aria-label': 'Otra categoría', onclick: async () => {
+    const otra = async () => {
       const id = await elegirCategoria(visibles, elegida, { titulo: 'Elige categoría' });
       if (id) { elegida = id; pintarElegida(); }
-    } }, 'Otra…');
+    };
+    const selector = h('button', { type: 'button', class: 'chip otra', 'aria-label': 'Otra categoría', onclick: otra }, 'Otra…');
     const recordar = h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: puedeRecordar, 'aria-label': `Recordar para ${m.nombre}` });
-    const ok = h('button', { type: 'button', class: 'boton', onclick: async () => {
-      ok.disabled = true;
-      const r = await confirmar(m, elegida, puedeRecordar && recordar.checked);
-      const nombreCat = mapa.get(elegida)?.nombre;
-      avisar(r.n ? `Guardado en ${nombreCat} · ${r.n} más actualizados` : `Guardado en ${nombreCat}`, { accion: 'Deshacer', alPulsar: async () => { await r.deshacer(); refrescar(); } });
-      hechos++;
-      lista = idUnico ? [] : await cola();
-      siguiente();
-    } }, 'Confirmar');
 
+    // Aceptar: pasa al siguiente al momento y guarda en segundo plano.
+    async function aceptar() {
+      if (!elegida) return;
+      const cat = elegida;
+      usos.set(cat, (usos.get(cat) || 0) + g.movs.length);
+      cola.shift();
+      hechos++;
+      siguiente();
+      const r = await confirmarGrupo(g.movs, cat, puedeRecordar && recordar.checked);
+      const n = g.movs.length;
+      avisar(`${n > 1 ? n + ' movimientos' : 'Guardado'} en ${mapa.get(cat)?.nombre}${r.n ? ` · ${r.n} más` : ''}`, { accion: 'Deshacer', alPulsar: async () => { await r.deshacer(); refrescar(); } });
+      if (!idUnico) { await sincronizar(); if (cola[0] !== undefined && zona.dataset.clave !== cola[0].clave) siguiente(); else actualizarProgreso(); }
+    }
+    // Saltar: al final de la cola.
+    function saltar() {
+      cola.push(cola.shift());
+      siguiente();
+    }
+    const ok = h('button', { type: 'button', class: 'boton', onclick: aceptar }, g.movs.length > 1 ? `Confirmar ${g.movs.length}` : 'Confirmar');
+
+    teclas = (e) => {
+      if (e.target.closest('input, textarea, select') || document.querySelector('.fondo-hoja')) return;
+      if (/^[1-6]$/.test(e.key) && chips[Number(e.key) - 1]) { chips[Number(e.key) - 1].click(); e.preventDefault(); }
+      else if (e.key === 'Enter') { aceptar(); e.preventDefault(); }
+      else if ((e.key === 's' || e.key === 'ArrowRight') && !idUnico) { saltar(); e.preventDefault(); }
+      else if (e.key === 'o') { otra(); e.preventDefault(); }
+    };
+    document.addEventListener('keydown', teclas);
+
+    zona.dataset.clave = g.clave;
     poner(zona,
       h('section', { class: 'tarjeta movimiento' },
-        h('span', { class: 'sec' }, nombreDia(m.fecha)),
+        h('span', { class: 'sec' }, g.movs.length > 1 ? `${g.movs.length} movimientos · ${g.movs[g.movs.length - 1].fecha === m.fecha ? nombreDia(m.fecha) : `del ${nombreDia(g.movs[g.movs.length - 1].fecha)} al ${nombreDia(m.fecha)}`}` : nombreDia(m.fecha)),
         h('h1', { class: 'comercio' }, m.nombre),
         h('span', { class: 'bruto' }, m.descripcion || m.concepto),
-        h('span', { class: 'importe' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true })),
-        repetidos > 1 ? h('span', { class: 'sec' }, `${repetidos} pendientes de este comercio`) : null),
-      detalles(m, todosMovs, mapa),
+        h('span', { class: 'importe' + (g.total > 0 ? ' ingreso' : '') }, g.total < 0 ? euros(-g.total) : euros(g.total, { signo: true })),
+        g.movs.length > 1 ? h('span', { class: 'sec' }, `en total · ${euros(Math.round(Math.abs(g.total) / g.movs.length))} de media`) : null),
       h('div', { class: 'cabecera-cat' }, titulo, nivel),
       h('div', { class: 'chips' }, chips, selector),
       puedeRecordar ? h('label', { class: 'tarjeta fila interruptor-fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Recordar para ${m.nombre}`)), recordar) : null,
       ok,
+      idUnico ? null : h('button', { type: 'button', class: 'enlace', onclick: saltar }, 'Saltar'),
+      detalles(m, todosMovs, mapa, g.movs),
       puedeRecordar ? h('button', { type: 'button', class: 'enlace', onclick: async () => {
         if (!elegida) return;
-        await preguntarSiempre(m, elegida);
-        hechos++;
-        lista = idUnico ? [] : await cola();
-        siguiente();
+        const cat = elegida;
+        cola.shift(); hechos++; siguiente();
+        for (const x of g.movs) await preguntarSiempre(x, cat);
+        if (!idUnico) await sincronizar();
       } }, 'Preguntar siempre por este comercio') : null,
-      idUnico ? null : h('button', { type: 'button', class: 'enlace', onclick: () => { lista.push(lista.shift()); hechos++; if (hechos >= total) lista = []; siguiente(); } }, 'Saltar'),
+      matchMedia('(min-width: 1024px)').matches ? h('p', { class: 'pie' }, 'Teclas: 1–6 categoría · O otra · Intro confirmar · S saltar') : null,
     );
     pintarElegida();
   }
+
+  function actualizarProgreso() {
+    if (idUnico || !cola.length) return;
+    progreso.textContent = `${hechos + 1} de ${hechos + cola.length}`;
+  }
+
+  // Al salir de la pantalla se quitan los atajos de teclado.
+  window.addEventListener('hashchange', () => { if (teclas) document.removeEventListener('keydown', teclas); }, { once: true });
 
   poner(raiz,
     h('div', { class: 'cabecera' }, h('a', { class: 'enlace', href: idUnico ? '#/movimientos' : '#/inicio' }, '‹ Volver'), progreso),

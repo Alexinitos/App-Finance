@@ -12,13 +12,15 @@ import * as reglas from './pantallas/reglas.js';
 import * as recurrentes from './pantallas/recurrentes.js';
 import * as patrimonio from './pantallas/patrimonio.js';
 import * as analisis from './pantallas/analisis.js';
+import * as ideas from './pantallas/ideas.js';
+import * as biblioteca from './pantallas/biblioteca.js';
 import { bloquear, vigilar } from './bloqueo.js';
 import { setOcultos, aplicarTema } from './ui.js';
 import * as db from './db.js';
 import { VERSION } from './version.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
 
-const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto, rutina, movimiento, ajustes, reglas, recurrentes, patrimonio, analisis };
+const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto, rutina, movimiento, ajustes, reglas, recurrentes, patrimonio, analisis, ideas, biblioteca };
 const raiz = document.getElementById('pantalla');
 
 let turno = 0;
