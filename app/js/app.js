@@ -1,26 +1,18 @@
 // Arranque y navegación por #/ruta.
-import * as inicio from './pantallas/inicio.js';
-import * as movimientos from './pantallas/movimientos.js';
-import * as importar from './pantallas/importar.js';
-import * as revisar from './pantallas/revisar.js';
-import * as categorias from './pantallas/categorias.js';
-import * as presupuesto from './pantallas/presupuesto.js';
-import * as rutina from './pantallas/rutina.js';
-import * as movimiento from './pantallas/movimiento.js';
-import * as ajustes from './pantallas/ajustes.js';
-import * as reglas from './pantallas/reglas.js';
-import * as recurrentes from './pantallas/recurrentes.js';
-import * as patrimonio from './pantallas/patrimonio.js';
-import * as analisis from './pantallas/analisis.js';
-import * as ideas from './pantallas/ideas.js';
-import * as biblioteca from './pantallas/biblioteca.js';
 import { bloquear, vigilar } from './bloqueo.js';
-import { setOcultos, aplicarTema } from './ui.js';
+import { setOcultos, aplicarTema, avisar } from './ui.js';
 import * as db from './db.js';
 import { VERSION } from './version.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
 
-const RUTAS = { inicio, movimientos, importar, revisar, categorias, presupuesto, rutina, movimiento, ajustes, reglas, recurrentes, patrimonio, analisis, ideas, biblioteca };
+// B-078: cada pantalla se carga al entrar en ella por primera vez.
+const PANTALLAS = ['inicio', 'movimientos', 'importar', 'revisar', 'categorias', 'presupuesto', 'rutina', 'movimiento', 'ajustes', 'reglas',
+  'recurrentes', 'patrimonio', 'analisis', 'ideas', 'biblioteca', 'categoria', 'semana', 'bienvenida', 'ia'];
+const cargadas = new Map();
+function cargar(nombre) {
+  if (!cargadas.has(nombre)) cargadas.set(nombre, import(`./pantallas/${nombre}.js`).catch((e) => { cargadas.delete(nombre); throw e; }));
+  return cargadas.get(nombre);
+}
 const raiz = document.getElementById('pantalla');
 
 let turno = 0;
@@ -43,8 +35,13 @@ vigilar();
 async function navegar() {
   const mio = ++turno;
   await listo;
-  const [ruta, ...params] = (location.hash.replace(/^#\//, '') || 'inicio').split('/');
-  const pantalla = RUTAS[ruta] || inicio;
+  let [ruta, ...params] = (location.hash.replace(/^#\//, '') || 'inicio').split('/');
+  // B-071: primer uso. Sin datos y sin haber visto la bienvenida, se muestra antes que Inicio.
+  // Solo en la primera pantalla tras abrir la app.
+  if (mio === 1 && ruta === 'inicio') {
+    if ((await db.contar('movimientos')) === 0 && !(await db.obtener('ajustes', 'bienvenidaVista'))) ruta = 'bienvenida';
+  }
+  const pantalla = await cargar(PANTALLAS.includes(ruta) ? ruta : 'inicio');
   document.querySelectorAll('.barra a').forEach((a) => {
     if (a.dataset.ruta === ruta) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -79,5 +76,17 @@ document.querySelector('.barra').addEventListener('click', (e) => {
 aplicarTema();
 navegar();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// B-069: aviso de versión nueva. El service worker nuevo toma el control y la app ofrece recargar.
+if ('serviceWorker' in navigator) {
+  const habiaControl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!habiaControl) return; // primera instalación: no hay nada que actualizar
+    avisar('Hay una versión nueva', { accion: 'Actualizar', duracion: 600000, alPulsar: () => location.reload() });
+  });
+}
+// B-068: sin zoom con gestos (iOS ignora en parte user-scalable=no).
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
