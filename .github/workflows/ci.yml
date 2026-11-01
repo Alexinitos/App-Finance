@@ -12,4 +12,4 @@ jobs:
           python-version: "3.12"
       - run: pip install pytest playwright openpyxl
       - run: playwright install --with-deps chromium
-      - run: pytest -q
+      - run: pytest -q -m "not lento"  # el presupuesto de rendimiento se mide en local (el equipo de CI varía mucho)
