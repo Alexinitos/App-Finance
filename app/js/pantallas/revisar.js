@@ -1,6 +1,6 @@
 // B-013 / B-014 / v0.8: revisar por grupos de movimientos iguales; propuesta, alternativas y "Recordar para".
 import * as db from '../db.js';
-import { categorias, confirmarGrupo, preguntarSiempre } from '../clasificador.js';
+import { categorias, confirmarGrupo, preguntarSiempre, categoriasRecientes } from '../clasificador.js';
 import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria } from '../ui.js';
 
 const MOTIVO = {
@@ -32,6 +32,43 @@ function detalles(m, todos, mapa, grupo = [m]) {
 const CONFIANZA = { alta: ['Casi seguro', 'verde'], media: ['Probable', 'azul'], baja: ['Dudoso', 'naranja'] };
 
 
+// B-064: deslizar la tarjeta. Derecha confirma, izquierda salta. Se ignora el borde izquierdo (gestos del sistema).
+function deslizable(el, { derecha, izquierda, puedeDerecha }) {
+  if (!el) return;
+  el.classList.add('deslizable');
+  const pista = h('span', { class: 'pista-desliz', 'aria-hidden': 'true' });
+  el.append(pista);
+  let x0 = null, y0 = 0, dx = 0, id = null, horizontal = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || e.clientX < 24) return;
+    x0 = e.clientX; y0 = e.clientY; dx = 0; id = e.pointerId; horizontal = null;
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (x0 === null || e.pointerId !== id) return;
+    dx = e.clientX - x0;
+    if (horizontal === null && Math.abs(dx) + Math.abs(e.clientY - y0) > 8) {
+      horizontal = Math.abs(dx) > Math.abs(e.clientY - y0);
+      if (horizontal) { try { el.setPointerCapture(id); } catch { /* eventos sintéticos */ } } else { x0 = null; return; }
+    }
+    if (!horizontal) return;
+    el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
+    const dcha = dx > 0;
+    pista.textContent = dcha ? (puedeDerecha() ? 'Confirmar' : 'Elige categoría') : 'Saltar';
+    pista.dataset.lado = dcha ? 'dcha' : 'izq';
+    pista.style.opacity = String(Math.min(1, Math.abs(dx) / (el.offsetWidth * 0.3)));
+  });
+  const soltar = () => {
+    if (x0 === null) return;
+    const umbral = el.offsetWidth * 0.3;
+    x0 = null;
+    if (horizontal && dx > umbral && puedeDerecha()) { el.style.transform = 'translateX(120%)'; setTimeout(derecha, 120); }
+    else if (horizontal && dx < -umbral) { el.style.transform = 'translateX(-120%)'; setTimeout(izquierda, 120); }
+    else { el.style.transform = ''; pista.style.opacity = '0'; }
+  };
+  el.addEventListener('pointerup', soltar);
+  el.addEventListener('pointercancel', soltar);
+}
+
 // Movimientos iguales: mismo comercio; Bizum y transferencias, mismo texto exacto.
 export function claveGrupo(m) {
   if (m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio)) return 'c:' + m.comercio;
@@ -62,6 +99,7 @@ export async function pintar(raiz, [idUnico] = []) {
   const mapa = mapaCategorias(cats);
   const visibles = cats.filter((c) => !c.oculta);
   let todosMovs = await db.todos('movimientos');
+  const recientes = await categoriasRecientes();
 
   async function cargarCola() {
     if (idUnico) {
@@ -127,7 +165,7 @@ export async function pintar(raiz, [idUnico] = []) {
     const chips = alternativas.map((id, i) => h('button', { type: 'button', class: 'chip', 'data-id': id, title: `Tecla ${i + 1}`,
       onclick: () => { elegida = id; pintarElegida(); } }, mapa.get(id).nombre));
     const otra = async () => {
-      const id = await elegirCategoria(visibles, elegida, { titulo: 'Elige categoría' });
+      const id = await elegirCategoria(visibles, elegida, { titulo: 'Elige categoría', recientes });
       if (id) { elegida = id; pintarElegida(); }
     };
     const selector = h('button', { type: 'button', class: 'chip otra', 'aria-label': 'Otra categoría', onclick: otra }, 'Otra…');
@@ -186,6 +224,7 @@ export async function pintar(raiz, [idUnico] = []) {
       matchMedia('(min-width: 1024px)').matches ? h('p', { class: 'pie' }, 'Teclas: 1–6 categoría · O otra · Intro confirmar · S saltar') : null,
     );
     pintarElegida();
+    if (!idUnico) deslizable(zona.querySelector('.movimiento'), { derecha: aceptar, izquierda: saltar, puedeDerecha: () => !!elegida });
   }
 
   function actualizarProgreso() {

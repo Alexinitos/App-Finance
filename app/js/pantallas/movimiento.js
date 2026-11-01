@@ -1,7 +1,7 @@
 // Detalle de un movimiento: categoría, etiquetas (B-020), reembolso (B-021) y división (B-022).
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
-import { h, refrescar, poner, icono, euros, nombreDia, mapaCategorias, leerEuros } from '../ui.js';
+import { h, refrescar, poner, icono, euros, nombreDia, mapaCategorias, leerEuros, avisar } from '../ui.js';
 
 export async function pintar(raiz, [idParam] = []) {
   const id = decodeURIComponent(idParam || '');
@@ -80,6 +80,9 @@ export async function pintar(raiz, [idParam] = []) {
       h('span', { class: 'txt' }, h('span', { class: 'nom' }, m.partes?.length ? 'Dividido' : cat ? cat.nombre : 'Por revisar'),
         h('span', { class: 'sub' }, m.partes?.length ? m.partes.map((p) => `${mapa.get(p.categoria)?.nombre} ${euros(Math.abs(p.importe))}`).join(' · ') : 'Cambiar categoría')),
       icono('M9 5.5 15.5 12 9 18.5')),
+    h('div', { class: 'dia' }, 'Nota'),
+    h('div', { class: 'tarjeta' }, h('textarea', { class: 'campo area', rows: '2', placeholder: 'Ej.: cena de cumpleaños de Ana', 'aria-label': 'Nota del movimiento',
+      onchange: async (e) => { await db.guardar('movimientos', { ...(await db.obtener('movimientos', m.id)), nota: e.target.value.trim() || null }); avisar('Nota guardada'); } }, m.nota || '')),
     h('div', { class: 'dia' }, 'Etiquetas'),
     h('div', { class: 'tarjeta' },
       h('div', { class: 'chips' }, etiquetas.map((t) => h('button', { type: 'button', class: 'chip etiqueta', 'aria-label': `Quitar etiqueta ${t}`,
