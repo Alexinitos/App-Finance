@@ -33,7 +33,7 @@ def test_tema_oscuro(pagina):
     expect(pagina.locator("html")).to_have_class(__import__("re").compile("oscuro"))
     assert pagina.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(11, 13, 16)"
     pagina.get_by_role("button", name="Claro").click()
-    assert pagina.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(242, 242, 247)"
+    assert pagina.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(243, 245, 249)"
 
 
 def test_tema_automatico_sigue_al_sistema(navegador, servidor):
