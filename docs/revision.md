@@ -61,3 +61,14 @@ Arreglos hechos en la revisión:
 # Revisión v2.0.1 (01-11-2026) — corrección
 - Problema reportado desde la app (v2.0.0, iPhone instalada): en Revisar, un grupo sumaba los cargos. Ahora muestra cada cargo con su fecha (hasta 6 y «y N más»). Prueba añadida.
 - 68 pruebas en verde.
+
+# Revisión v2.1.0 (01-11-2026) — aprendizaje y gastos compartidos
+- 75 pruebas automáticas en verde (+8 nuevas en `test_v21.py`), y la de rendimiento.
+- Con tu extracto y tu Excel (en local): 125 de 261 asignados solos (antes 120). Los 5 nuevos son Lidl → Supermercado. Ningún movimiento cambia de categoría respecto a la v2.0.1.
+- Hallazgo corregido: la primera mezcla de fuentes hacía una media, y dos fuentes que coincidían bajaban la probabilidad (Supermercado G20 quedaba en 83 % y dejaba de asignarse). Ahora la probabilidad de fallo es el producto de los fallos de cada fuente: si coinciden, refuerzan; si discrepan, queda en duda.
+- Hallazgo corregido: una entrada muy corta de tu biblioteca («LE») encajaba con cualquier comercio que empezara por «LE». Las coincidencias parciales con claves de menos de 5 letras ya no bastan para asignar.
+- Hallazgo corregido: con 7 o más personas casi cualquier Bizum «encajaba» con un gasto. La tolerancia se estrecha cuantas más personas.
+- Rendimiento con 10.000 movimientos y CPU×4: arranque 230–360 ms (≤ 400) · Análisis 150 ms (≤ 500) · Revisar 40 ms · recategorizar con el modelo 198 ms.
+- Barrido de 27 pantallas (nueva: Ajustes › Aprendizaje) a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Sin conexión: 53 ficheros en caché (`finanzas-v2.1.0`); la app abre con la red cortada.
+- Pendiente: el acierto real del modelo se verá en Ajustes › Aprendizaje cuando haya 30 movimientos confirmados.
