@@ -5,7 +5,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 ## Reglas no negociables
 1. Todo en español: interfaz, código, commits y documentos.
 2. Nunca perder datos: cada cambio de estructura con migración y prueba; borrar deja lápida; acciones grandes con Deshacer.
-3. Local-first: los datos viven en IndexedDB del dispositivo. Cero red (CSP `connect-src 'self'` en `_headers` y en el HTML).
+3. Local-first: los datos viven en IndexedDB del dispositivo. Cero red salvo `/api/precios` del mismo dominio, que solo recibe ISIN o símbolos (CSP `connect-src 'self'` en `_headers` y en el HTML).
 4. Sin librerías ni paso de compilación, salvo decisión explícita anotada abajo.
 5. Dinero en céntimos enteros; fechas AAAA-MM-DD.
 6. Nunca subir extractos reales, IBAN ni datos personales (el `.gitignore` bloquea xlsx, csv y pdf salvo `docs/backlog.xlsx`). Las pruebas usan datos inventados; las de datos reales solo en local (`EXTRACTO_IBERCAJA`, `EXCEL_FINANZAS`).
@@ -44,13 +44,14 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - 01-11-2026 · Sin zoom, como una app (usuario). Se acepta la pérdida de esa ayuda de accesibilidad; el tamaño de texto del sistema sigue funcionando.
 - 01-11-2026 · Versiones grandes: v2.0 con 20 tickets, entera aunque se alargue (usuario).
 - 01-11-2026 · v2.1: categorización probabilística que se ajusta sola, con objetivo de 95 % de acierto en lo asignado solo (usuario).
+- 02-11-2026 · Rediseño: claro con los colores de A y oscuro con los de B; elección por pantalla en `docs/plan_v2.2.md` (usuario).
+- 02-11-2026 · Precios de la cartera a través de la propia web (`/api/precios`); solo salen ISIN o símbolos (usuario).
 - 01-11-2026 · Lecciones de Fitness no adoptadas: «+» flotante y quitar colores por categoría.
 
 ## Preguntas abiertas
-- Importador de Trade Republic: falta un fichero de ejemplo (CSV o PDF).
 - Natixis: qué producto es y qué fichero permite descargar.
 - Medir el acierto de la categorización (B-016) cuando estén revisados agosto a octubre.
 
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".
-- Diseño: lienzo "Presupuesto: diseño de pantallas".
+- Diseño: lienzo "Finanzas: rediseño (2 opciones por pantalla)", fila «Elegido» (antes: "Presupuesto: diseño de pantallas").
