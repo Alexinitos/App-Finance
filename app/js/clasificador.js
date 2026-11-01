@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { CATALOGO } from './categorias.js';
 import { categorizar, aplicar, historialDe, detectarTitular } from './categorizar.js';
+import { entrenar, evaluar } from './modelo.js';
 
 export async function sembrarCategorias() {
   if ((await db.contar('categorias')) === 0) await db.guardar('categorias', ...CATALOGO);
@@ -23,11 +24,13 @@ export async function contexto(extra = []) {
   const alias = new Map(comercios.filter((c) => c.nombre).map((c) => [c.id, c.nombre]));
   const unir = new Map(comercios.filter((c) => c.uneA).map((c) => [c.id, c.uneA]));
   const reglas = await db.todos('reglas');
-  return { reglas, excel: reglas.filter((x) => x.origen === 'excel'), historial: historialDe(movs), titular, alias, unir };
+  const aprendizaje = (await db.obtener('ajustes', 'aprendizaje'))?.valor || null;
+  return { reglas, modelo: modeloDe(movs), aprendizaje, excel: reglas.filter((x) => x.origen === 'excel'), historial: historialDe(movs), titular, alias, unir };
 }
 
 // Categoriza movimientos nuevos antes de guardarlos.
 export async function categorizarNuevos(nuevos) {
+  await consolidarImplicitos().catch(() => {});
   const ctx = await contexto(nuevos);
   return nuevos.map((m) => aplicar(m, categorizar(m, ctx)));
 }
@@ -47,6 +50,7 @@ export async function recategorizarPendientes() {
 
 // Confirmación del usuario (pantalla Revisar). Con recordar, crea regla y la aplica al resto.
 export async function confirmar(m, categoria, recordar) {
+  await aprender([m], categoria);
   await db.guardar('movimientos', { ...m, categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario' });
   const previa = m.comercio ? await db.obtener('reglas', 'u:' + m.comercio) : null;
   let reglaCreada = false;
@@ -81,6 +85,7 @@ export async function preguntarSiempre(m, categoria) {
 // Revisar por grupos: confirma varios movimientos iguales de una vez.
 export async function confirmarGrupo(movs, categoria, recordar) {
   const previos = movs.map((m) => ({ ...m }));
+  await aprender(movs, categoria);
   await db.guardar('movimientos', ...movs.map((m) => ({ ...m, categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario' })));
   const m = movs[0];
   const previa = m.comercio ? await db.obtener('reglas', 'u:' + m.comercio) : null;
@@ -176,4 +181,70 @@ export function sugerirUniones(claves) {
     salida.push({ claves: lista.sort(), destino: comun.join(' ') });
   }
   return salida;
+}
+
+// ── B-087 / B-089: modelo y autoajuste ─────────────────────────────────────
+let modeloCache = { firma: null, modelo: null };
+function modeloDe(movs) {
+  const conf = movs.filter((m) => m.revisado && m.categoria);
+  const firma = conf.length + ':' + conf.reduce((x, m) => Math.max(x, m.actualizado || 0), 0);
+  if (modeloCache.firma !== firma) modeloCache = { firma, modelo: entrenar(conf) };
+  return modeloCache.modelo;
+}
+
+const MUESTRAS_MAX = 400;
+const OBJETIVO = 0.95;
+
+// Umbral para asignar sola: el menor que, con lo confirmado, acierta al menos el 95 % (mínimo 15 casos).
+export function calcularUmbral(muestras, objetivo = OBJETIVO) {
+  for (let t = 0.6; t <= 0.981; t += 0.02) {
+    const sobre = muestras.filter(([p]) => p >= t);
+    if (sobre.length < 15) break;
+    const ok = sobre.filter(([, a]) => a).length / sobre.length;
+    if (ok >= objetivo) return Math.round(t * 100) / 100;
+  }
+  return 0.85;
+}
+
+// Registra lo que confirmas: qué fuente acertó y con qué probabilidad venía la propuesta.
+export async function aprender(movs, categoria) {
+  const prev = (await db.obtener('ajustes', 'aprendizaje'))?.valor || { fuentes: {}, muestras: [], umbral: 0.85 };
+  const fuentes = { ...prev.fuentes };
+  const muestras = prev.muestras.slice();
+  for (const m of movs) {
+    for (const [f, c] of Object.entries(m.fuentes || {})) {
+      const s = fuentes[f] || { a: 0, t: 0 };
+      fuentes[f] = { a: s.a + (c === categoria ? 1 : 0), t: s.t + 1 };
+    }
+    const propuesta = m.categoria || m.sugerencia;
+    if (typeof m.prob === 'number' && propuesta) muestras.push([m.prob, propuesta === categoria]);
+  }
+  const recortadas = muestras.slice(-MUESTRAS_MAX);
+  await db.guardar('ajustes', { clave: 'aprendizaje', valor: { fuentes, muestras: recortadas, umbral: calcularUmbral(recortadas) } });
+}
+
+// Lo asignado solo y no corregido en 14 días cuenta como acierto (una vez).
+export async function consolidarImplicitos(hoy = new Date().toISOString().slice(0, 10)) {
+  const limite = new Date(Date.parse(hoy) - 14 * 86400000).toISOString().slice(0, 10);
+  const movs = (await db.todos('movimientos')).filter((m) => !m.aprendido && !m.revisado && m.categoria && typeof m.prob === 'number' && m.fecha <= limite);
+  if (!movs.length) return 0;
+  const prev = (await db.obtener('ajustes', 'aprendizaje'))?.valor || { fuentes: {}, muestras: [], umbral: 0.85 };
+  const muestras = prev.muestras.concat(movs.map((m) => [m.prob, true])).slice(-MUESTRAS_MAX);
+  await db.guardar('ajustes', { clave: 'aprendizaje', valor: { ...prev, muestras, umbral: calcularUmbral(muestras) } });
+  await db.guardar('movimientos', ...movs.map((m) => ({ ...m, aprendido: true })));
+  return movs.length;
+}
+
+export async function estadoAprendizaje() {
+  const ap = (await db.obtener('ajustes', 'aprendizaje'))?.valor || { fuentes: {}, muestras: [], umbral: 0.85 };
+  const movs = await db.todos('movimientos');
+  return { ...ap, evaluacion: evaluar(movs), entrenados: modeloDe(movs).n };
+}
+
+// Enlaza un ingreso con el gasto que devuelve y marca el gasto como compartido.
+// B-086
+export async function enlazarDevolucion(ingreso, sug) {
+  const g = await db.obtener('movimientos', sug.gasto.id);
+  if (!g.compartido && sug.personas > 1) await db.guardar('movimientos', { ...g, compartido: { personas: sug.personas }, partes: null });
+  await db.guardar('movimientos', { ...ingreso, reembolsa: g.id, categoria: g.categoria || 'reembolsos', sugerencia: null, revisado: true, confianza: 'alta', motivo: 'reembolso' });
 }
