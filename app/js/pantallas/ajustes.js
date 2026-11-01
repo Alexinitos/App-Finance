@@ -5,15 +5,7 @@ import { tienePin, establecerPin, quitarPin, minutosBloqueo } from '../bloqueo.j
 import { h, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos, aplicarTema } from '../ui.js';
 import { VERSION } from '../version.js';
 
-function seccion(titulo, ...hijos) {
-  return [h('div', { class: 'dia' }, titulo), h('div', { class: 'tarjeta ajustes' }, ...hijos)];
-}
-
-function filaEnlace(href, texto, detalle) {
-  return h('a', { class: 'fila', href }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, texto), detalle ? h('span', { class: 'sub' }, detalle) : null), icono('M9 5.5 15.5 12 9 18.5'));
-}
-
-export async function pintar(raiz) {
+export async function pintar(raiz, [seccionParam] = []) {
   const ultimaCopia = (await db.obtener('ajustes', 'ultimaCopia'))?.valor;
   const pin = await tienePin();
   const minutos = await minutosBloqueo();
@@ -83,15 +75,14 @@ export async function pintar(raiz) {
 
   const borrarTxt = h('input', { type: 'text', class: 'campo', placeholder: 'Escribe BORRAR', 'aria-label': 'Confirmar borrado' });
 
-  poner(raiz,
-    h('a', { class: 'enlace', href: '#/inicio' }, '‹ Inicio'),
-    h('h1', {}, 'Ajustes'),
-    seccion('Copia de seguridad',
+  const nIdeas = (await db.todos('ideas')).filter((x) => !x.hecha).length;
+  const secciones = {
+    copia: ['Copia de seguridad', () => [
       h('p', { class: ultimaCopia ? 'sec' : 'aviso' }, ultimaCopia ? `Última copia: ${nombreDia(ultimaCopia)}` : 'Aún no has hecho ninguna copia'),
       h('p', { class: 'pie izq' }, 'Se cifra con tu contraseña. Guárdala en Archivos o iCloud; sin la contraseña no se puede abrir.'),
-      zonaCopia),
-    seccion('Apariencia', h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Tema' }, botonesTema)),
-    seccion('Seguridad',
+      zonaCopia]],
+    apariencia: ['Apariencia', () => [h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Tema' }, botonesTema)]],
+    seguridad: ['Seguridad', () => [
       h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'PIN'), h('span', { class: 'sub' }, pin ? 'Activado' : 'Desactivado')),
         pin ? h('button', { type: 'button', class: 'enlace', onclick: async () => { await quitarPin(); refrescar(); } }, 'Quitar')
           : h('button', { type: 'button', class: 'enlace', onclick: formPin }, 'Activar')),
@@ -99,23 +90,48 @@ export async function pintar(raiz) {
       pin ? h('label', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Bloquear al volver tras')),
         h('select', { class: 'campo corto', 'aria-label': 'Minutos para bloquear', onchange: (e) => db.guardar('ajustes', { clave: 'bloqueoMin', valor: Number(e.target.value) }) },
           [0, 1, 5, 15, 60].map((n) => h('option', { value: n, selected: n === minutos }, n === 0 ? 'Siempre' : `${n} min`)))) : null,
-      h('label', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Ocultar importes')), ocultar)),
-    seccion('Datos',
-      filaEnlace('#/categorias', 'Categorías'),
-      filaEnlace('#/reglas', 'Reglas aprendidas', `${reglas.filter((r) => r.origen === 'usuario').length} tuyas · ${reglas.filter((r) => r.origen === 'excel').length} de tu Excel`),
-      filaEnlace('#/rutina', 'Rutina de importación'),
-      filaEnlace('#/recurrentes', 'Cargos fijos y avisos'),
-      h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Almacenamiento'),
-        h('span', { class: 'sub', id: 'persistencia' }, `${nMov} movimientos · ${uso ? Math.ceil(uso.usage / 1024) + ' KB' : '—'} · ${persistente ? 'protegido frente a borrado' : 'el sistema podría borrarlo si falta espacio'}`)))),
-    seccion('Borrar todo',
-      h('p', { class: 'pie izq' }, 'Borra todos los datos de este dispositivo. Haz antes una copia.'),
+      h('label', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Ocultar importes')), ocultar)]],
+    almacenamiento: ['Almacenamiento', () => [
+      h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `${nMov} movimientos`),
+        h('span', { class: 'sub', id: 'persistencia' }, `${uso ? Math.ceil(uso.usage / 1024) + ' KB' : '—'} · ${persistente ? 'protegido frente a borrado' : 'el sistema podría borrarlo si falta espacio'}`))),
+      h('p', { class: 'pie izq' }, 'Borrar todo elimina los datos de este dispositivo. Haz antes una copia.'),
       borrarTxt,
       h('button', { type: 'button', class: 'boton peligro', onclick: async () => {
         if (borrarTxt.value.trim().toUpperCase() !== 'BORRAR') { borrarTxt.setAttribute('aria-invalid', 'true'); return; }
         for (const a of Object.keys(db.ALMACENES)) await db.vaciar(a);
         location.hash = '#/inicio';
         location.reload();
-      } }, 'Borrar todos los datos')),
-    h('p', { class: 'pie' }, `Versión ${VERSION} · ${hoyISO()}`),
+      } }, 'Borrar todos los datos')]],
+  };
+
+  // Una sección concreta: #/ajustes/<sección>
+  if (secciones[seccionParam]) {
+    const [titulo, cuerpo] = secciones[seccionParam];
+    return poner(raiz, h('a', { class: 'enlace', href: '#/ajustes' }, '‹ Ajustes'), h('h1', {}, titulo), h('div', { class: 'tarjeta ajustes' }, cuerpo()));
+  }
+
+  // Menú
+  const op = (href, icon, color, texto, detalle) => {
+    const ic = h('span', { class: 'icono pequeno-m' }, icono(icon));
+    ic.style.setProperty('background', color, 'important'); ic.style.color = '#fff';
+    return h('a', { class: 'fila', href }, ic, h('span', { class: 'txt' }, h('span', { class: 'nom' }, texto), detalle ? h('span', { class: 'sub' }, detalle) : null), icono('M9 5.5 15.5 12 9 18.5'));
+  };
+  poner(raiz,
+    h('a', { class: 'enlace', href: '#/inicio' }, '‹ Inicio'),
+    h('h1', {}, 'Ajustes'),
+    h('div', { class: 'lista menu' },
+      op('#/ideas', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z', '#E0A100', 'Ideas y mejoras', nIdeas ? `${nIdeas} pendientes` : 'Apunta lo que se te ocurra'),
+      op('#/ajustes/copia', 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', '#1B7A36', 'Copia de seguridad', ultimaCopia ? `Última: ${nombreDia(ultimaCopia)}` : 'Sin copia')),
+    h('div', { class: 'lista menu' },
+      op('#/biblioteca', 'M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5 1z', '#6B3FA0', 'Biblioteca de comercios'),
+      op('#/categorias', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#0A66D8', 'Categorías'),
+      op('#/reglas', 'M5 7h14M5 12h10M5 17h6', '#0B7A7A', 'Reglas aprendidas', `${reglas.filter((r) => r.origen === 'usuario').length} tuyas · ${reglas.filter((r) => r.origen === 'excel').length} de tu Excel`),
+      op('#/recurrentes', 'M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', '#C2570C', 'Cargos fijos y avisos'),
+      op('#/rutina', 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14', '#0A66D8', 'Rutina de importación')),
+    h('div', { class: 'lista menu' },
+      op('#/ajustes/seguridad', 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', '#44546A', 'Seguridad', pin ? 'PIN activado' : 'Sin PIN'),
+      op('#/ajustes/apariencia', 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z', '#1C1C1E', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema]),
+      op('#/ajustes/almacenamiento', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', '#8E8E93', 'Almacenamiento', `${nMov} movimientos`)),
+    h('p', { class: 'pie' }, `Versión ${VERSION}`),
   );
 }

@@ -1,7 +1,7 @@
 // Capa de datos. Interfaz pequeña e independiente del motor (hoy IndexedDB).
 
 const NOMBRE = 'finanzas';
-const VERSION_BD = 2;
+const VERSION_BD = 3;
 export const ALMACENES = {
   cuentas: { keyPath: 'id' },
   movimientos: { keyPath: 'id', indices: { fecha: 'fecha', lote: 'lote', categoria: 'categoria' } },
@@ -14,6 +14,9 @@ export const ALMACENES = {
   recurrentes: { keyPath: 'id' },
   saldos: { keyPath: 'id', indices: { cuenta: 'cuenta' } },
   objetivos: { keyPath: 'id' },
+  // v0.8
+  ideas: { keyPath: 'id' },
+  comercios: { keyPath: 'id' },
 };
 
 let conexion = null;
