@@ -1,9 +1,9 @@
 // v0.8: biblioteca de comercios. Cada comercio con su nombre, categoría, origen y nº de movimientos.
 // Permite renombrarlo y fijar su categoría para todos sus movimientos.
 import * as db from '../db.js';
-import { categorias, editarComercio } from '../clasificador.js';
+import { categorias, editarComercio, unirComercios, sugerirUniones, categoriasRecientes } from '../clasificador.js';
 import { BIBLIOTECA_COMUN, buscar } from '../biblioteca.js';
-import { h, poner, refrescar, icono, euros, sinAcentosUI, mapaCategorias, elegirCategoria, avisar } from '../ui.js';
+import { h, plural, poner, refrescar, icono, euros, sinAcentosUI, mapaCategorias, elegirCategoria, avisar, enfocarSiTeclado } from '../ui.js';
 
 let filtro = 'todos';
 let texto = '';
@@ -36,6 +36,14 @@ export async function pintar(raiz) {
   }).sort((a, b) => b.movs.length - a.movs.length);
 
   const zonaEditar = h('div', { class: 'zona' });
+  const recientes = await categoriasRecientes();
+  const titulo = (s) => s.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (x) => x.toUpperCase());
+  const unir = async (claves, destino, nombre) => {
+    const r = await unirComercios(claves, destino, nombre);
+    refrescar();
+    avisar(`${nombre}: ${plural(r.n, 'movimiento unido', 'movimientos unidos')}`, { accion: 'Deshacer', alPulsar: async () => { await r.deshacer(); refrescar(); } });
+  };
+  const sugerencias = sugerirUniones(lista.map((c) => c.clave));
   const contenedor = h('div', { class: 'lista' });
   const cuenta = h('p', { class: 'pie izq' });
 
@@ -44,21 +52,25 @@ export async function pintar(raiz) {
     const nombre = h('input', { type: 'text', class: 'campo', value: c.nombre, 'aria-label': 'Nombre del comercio' });
     const botonCat = h('button', { type: 'button', class: 'chip', 'aria-label': 'Categoría del comercio' });
     const pintarCat = () => poner(botonCat, mapa.get(categoria)?.nombre || 'Elegir categoría');
-    botonCat.addEventListener('click', async () => { const id = await elegirCategoria(cats, categoria); if (id) { categoria = id; pintarCat(); } });
+    botonCat.addEventListener('click', async () => { const id = await elegirCategoria(cats, categoria, { recientes }); if (id) { categoria = id; pintarCat(); } });
     pintarCat();
     poner(zonaEditar, h('div', { class: 'tarjeta nueva editar-comercio' },
       h('div', { class: 'linea' }, h('h2', {}, 'Editar comercio'), h('button', { type: 'button', class: 'enlace', onclick: () => poner(zonaEditar) }, 'Cerrar')),
       h('span', { class: 'bruto' }, `Texto del banco: ${c.movs[0].descripcion}`),
       nombre, botonCat,
-      h('p', { class: 'pie izq' }, `Se aplicará a sus ${c.movs.length} movimientos y a los que importes en el futuro.`),
+      h('p', { class: 'pie izq' }, `Se aplicará a ${c.movs.length === 1 ? 'su movimiento' : `sus ${c.movs.length} movimientos`} y a los que importes en el futuro.`),
+      h('select', { class: 'campo', 'aria-label': 'Unir con otro comercio', onchange: (e) => {
+        const otro = lista.find((x) => x.clave === e.target.value);
+        if (otro) unir([c.clave], otro.clave, otro.nombre);
+      } }, h('option', { value: '' }, 'Unir con otro comercio…'), lista.filter((x) => x.clave !== c.clave).map((x) => h('option', { value: x.clave }, x.nombre))),
       h('button', { type: 'button', class: 'boton', onclick: async () => {
         const nuevoNombre = nombre.value.trim();
         const r = await editarComercio(c.clave, { nombre: nuevoNombre && nuevoNombre !== c.nombre ? nuevoNombre : undefined, categoria: categoria !== c.categoria || c.origen === 'Sin categoría' ? categoria : undefined });
         refrescar();
-        avisar(`${c.movs.length} movimientos actualizados`, { accion: 'Deshacer', alPulsar: async () => { await r.deshacer(); refrescar(); } });
+        avisar(plural(c.movs.length, 'movimiento actualizado', 'movimientos actualizados'), { accion: 'Deshacer', alPulsar: async () => { await r.deshacer(); refrescar(); } });
       } }, 'Guardar')));
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    nombre.focus();
+    enfocarSiTeclado(nombre);
   }
 
   function render() {
@@ -85,6 +97,10 @@ export async function pintar(raiz) {
     h('h1', {}, 'Biblioteca'),
     h('p', { class: 'pie izq' }, `${lista.length} comercios tuyos · ${reglaExcel.length} de tu Excel · ${BIBLIOTECA_COMUN.length} marcas conocidas`),
     zonaEditar,
+    sugerencias.length ? h('details', { class: 'tarjeta detalles duplicados' }, h('summary', {}, `${sugerencias.length} posibles duplicados`),
+      sugerencias.map((g) => h('div', { class: 'linea duplicado' },
+        h('span', {}, g.claves.map((k) => lista.find((x) => x.clave === k)?.nombre || k).join(' · ')),
+        h('button', { type: 'button', class: 'enlace fuerte', 'aria-label': `Unir como ${titulo(g.destino)}`, onclick: () => unir(g.claves, g.destino, titulo(g.destino)) }, 'Unir')))) : null,
     h('label', { class: 'buscar' }, icono('M16 16l4 4M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Z'), entrada),
     h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Filtro de comercios' }, botones),
     cuenta, contenedor);
