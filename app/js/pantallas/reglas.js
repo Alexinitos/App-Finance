@@ -1,7 +1,7 @@
 // B-014 (resto): reglas aprendidas. Categoría, rango de importe, "preguntar siempre" y borrar.
 import * as db from '../db.js';
 import { categorias, recategorizarPendientes } from '../clasificador.js';
-import { h, poner, refrescar, leerEuros } from '../ui.js';
+import { h, info, poner, refrescar, leerEuros } from '../ui.js';
 
 const aTexto = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ',').replace(',00', ''));
 
@@ -43,8 +43,7 @@ export async function pintar(raiz) {
 
   poner(raiz,
     h('a', { class: 'enlace', href: '#/ajustes' }, '‹ Ajustes'),
-    h('h1', {}, 'Reglas'),
-    h('p', { class: 'pie izq' }, 'Se crean al confirmar con "Recordar". Con un rango de importe, un mismo comercio puede ir a categorías distintas.'),
+    h('h1', {}, 'Reglas', info('Se crean al confirmar con "Recordar". Con un rango de importe, un mismo comercio puede ir a categorías distintas.')),
     reglas.length ? reglas.map(fila) : h('p', { class: 'vacio' }, 'Aún no hay reglas'),
   );
 }

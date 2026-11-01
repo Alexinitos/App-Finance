@@ -1,7 +1,7 @@
 // B-030 / B-034: patrimonio por cuentas, evolución y objetivos.
 import * as db from '../db.js';
 import { cuentas, serieMensual, progresoObjetivo, TIPOS_CUENTA } from '../patrimonio.js';
-import { h, poner, refrescar, icono, euros, eurosRedondo, nombreDia, hoyISO, leerEuros, MESES_LARGOS } from '../ui.js';
+import { h, poner, refrescar, icono, euros, eurosRedondo, nombreDia, hoyISO, leerEuros, MESES_LARGOS, enfocarSiTeclado } from '../ui.js';
 
 const ICONO = {
   cuenta: ['M3.5 9.5 12 4l8.5 5.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M4 19.5h16', '#E7F0FD', '#0A66D8'],
@@ -58,7 +58,7 @@ export async function pintar(raiz, [rangoParam] = []) {
         await db.guardar('saldos', { id: `${c.id}|${fecha.value}`, cuenta: c.id, fecha: fecha.value, saldo: signo * v });
         refrescar();
       } }, 'Guardar saldo')));
-    imp.focus();
+    enfocarSiTeclado(imp);
   }
   function formCuenta() {
     const nombre = h('input', { type: 'text', class: 'campo', placeholder: 'Nombre (Trade Republic, Natixis…)', 'aria-label': 'Nombre de la cuenta' });

@@ -79,7 +79,7 @@ def test_filtro_por_categoria_y_total_del_dia(pagina, tmp_path):
     ir_a(pagina, "movimientos")
     expect(pagina.locator(".dia-cab").first).to_contain_text("41,26 €")  # dos compras de 20,63 € el mismo día
     pagina.get_by_role("button", name="Filtrar por categoría").click()
-    pagina.get_by_role("dialog", name="Filtrar por categoría").get_by_role("button", name="Sueldo").click()
+    pagina.get_by_role("dialog", name="Filtrar por categoría").get_by_role("button", name="Sueldo").first.click()
     expect(pagina.locator(".grupos .fila")).to_have_count(1)
     pagina.get_by_role("button", name="Filtrar por categoría").click()
     pagina.get_by_role("button", name="Todas las categorías").click()

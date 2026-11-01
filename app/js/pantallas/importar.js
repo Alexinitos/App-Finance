@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { leerFichero, clasificar } from '../importar.js';
 import { categorizarNuevos, cargarBiblioteca, categorias } from '../clasificador.js';
-import { h, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias, avisar } from '../ui.js';
+import { h, plural, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias, avisar } from '../ui.js';
 
 export async function pintar(raiz) {
   const zona = h('div', { class: 'zona' });
@@ -17,7 +17,7 @@ export async function pintar(raiz) {
       lotes.length ? h('div', { class: 'dia' }, 'Importaciones') : null,
       lotes.length ? h('div', { class: 'lista' }, lotes.map((l) => h('div', { class: 'fila' },
         h('span', { class: 'icono', style: null }, icono(ICONOS.bajar)),
-        h('div', { class: 'txt' }, h('span', { class: 'nom' }, `${l.banco === 'ibercaja' ? 'Ibercaja' : l.banco} · ${l.n} nuevos`),
+        h('div', { class: 'txt' }, h('span', { class: 'nom' }, `${l.banco === 'ibercaja' ? 'Ibercaja' : l.banco} · ${plural(l.n, 'nuevo')}`),
           h('span', { class: 'sub' }, `${nombreDia(l.creado.slice(0, 10))} · ${l.desde ? nombreDia(l.desde) + ' – ' + nombreDia(l.hasta) : ''}`)),
         h('button', { type: 'button', class: 'enlace', onclick: async () => { await db.deshacerLote(l.id); inicio(); } }, 'Deshacer')))) : null,
     );
@@ -51,9 +51,9 @@ export async function pintar(raiz) {
         await db.guardarLote({ id: idLote, creado: new Date().toISOString(), banco: lectura.banco,
           fichero: fichero.name, n: nuevos.length, desde: fechas[0], hasta: fechas[fechas.length - 1] }, nuevos);
         await db.guardar('ajustes', { clave: 'ultimaImportacion', valor: hoyISO() });
-        avisar(`${nuevos.length} movimientos importados`, { accion: 'Deshacer', duracion: 7000, alPulsar: async () => { await db.deshacerLote(idLote); location.hash = '#/importar'; } });
+        avisar(`${plural(nuevos.length, 'movimiento importado', 'movimientos importados')}`, { accion: 'Deshacer', duracion: 7000, alPulsar: async () => { await db.deshacerLote(idLote); location.hash = '#/importar'; } });
         location.hash = porRevisar ? '#/revisar' : '#/movimientos';
-      } }, nuevos.length ? `Importar ${nuevos.length} movimientos` : 'Nada nuevo que importar');
+      } }, nuevos.length ? `Importar ${plural(nuevos.length, 'movimiento')}` : 'Nada nuevo que importar');
     poner(zona,
       h('section', { class: 'tarjeta' }, h('h2', {}, lectura.nombrePerfil), h('p', { class: 'sec' }, fichero.name), estadoSaldo,
         lectura.errores.length ? h('p', { class: 'aviso' }, icono(ICONOS.aviso), `${lectura.errores.length} filas sin leer`) : null),
@@ -72,7 +72,7 @@ export async function pintar(raiz) {
       boton.disabled = true;
       const r = await cargarBiblioteca(lectura.entradas);
       poner(zona, h('p', { class: 'ok' }, icono(ICONOS.ok), `${r.reglas} comercios en tu biblioteca`),
-        h('p', { class: 'sec' }, `${r.recategorizados} movimientos actualizados`),
+        h('p', { class: 'sec' }, plural(r.recategorizados, 'movimiento actualizado', 'movimientos actualizados')),
         h('a', { class: 'boton', href: '#/revisar' }, 'Revisar pendientes'));
     } }, `Añadir ${lectura.entradas.length} comercios`);
     poner(zona,

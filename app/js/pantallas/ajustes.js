@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { crearCopia, entregar, marcarCopia, restaurarCopia, esCopia } from '../copia.js';
 import { tienePin, establecerPin, quitarPin, minutosBloqueo } from '../bloqueo.js';
-import { h, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos, aplicarTema } from '../ui.js';
+import { h, info, plural, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos, aplicarTema } from '../ui.js';
 import { VERSION } from '../version.js';
 
 export async function pintar(raiz, [seccionParam] = []) {
@@ -78,8 +78,8 @@ export async function pintar(raiz, [seccionParam] = []) {
   const nIdeas = (await db.todos('ideas')).filter((x) => !x.hecha).length;
   const secciones = {
     copia: ['Copia de seguridad', () => [
-      h('p', { class: ultimaCopia ? 'sec' : 'aviso' }, ultimaCopia ? `Última copia: ${nombreDia(ultimaCopia)}` : 'Aún no has hecho ninguna copia'),
-      h('p', { class: 'pie izq' }, 'Se cifra con tu contraseña. Guárdala en Archivos o iCloud; sin la contraseña no se puede abrir.'),
+      h('p', { class: ultimaCopia ? 'sec' : 'aviso' }, ultimaCopia ? `Última copia: ${nombreDia(ultimaCopia)}` : 'Aún no has hecho ninguna copia',
+        info('Se cifra con tu contraseña. Guárdala en Archivos o iCloud; sin la contraseña no se puede abrir. Te lo recordamos cada 7 días y tras importar.')),
       zonaCopia]],
     apariencia: ['Apariencia', () => [h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Tema' }, botonesTema)]],
     seguridad: ['Seguridad', () => [
@@ -92,7 +92,7 @@ export async function pintar(raiz, [seccionParam] = []) {
           [0, 1, 5, 15, 60].map((n) => h('option', { value: n, selected: n === minutos }, n === 0 ? 'Siempre' : `${n} min`)))) : null,
       h('label', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Ocultar importes')), ocultar)]],
     almacenamiento: ['Almacenamiento', () => [
-      h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `${nMov} movimientos`),
+      h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, plural(nMov, 'movimiento')),
         h('span', { class: 'sub', id: 'persistencia' }, `${uso ? Math.ceil(uso.usage / 1024) + ' KB' : '—'} · ${persistente ? 'protegido frente a borrado' : 'el sistema podría borrarlo si falta espacio'}`))),
       h('p', { class: 'pie izq' }, 'Borrar todo elimina los datos de este dispositivo. Haz antes una copia.'),
       borrarTxt,
@@ -120,7 +120,8 @@ export async function pintar(raiz, [seccionParam] = []) {
     h('a', { class: 'enlace', href: '#/inicio' }, '‹ Inicio'),
     h('h1', {}, 'Ajustes'),
     h('div', { class: 'lista menu' },
-      op('#/ideas', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z', '#E0A100', 'Ideas y mejoras', nIdeas ? `${nIdeas} pendientes` : 'Apunta lo que se te ocurra'),
+      op('#/ideas/idea', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z', '#E0A100', 'Ideas y mejoras', nIdeas ? `${nIdeas} pendientes` : 'Apunta lo que se te ocurra'),
+      op('#/ideas/problema', 'M12 8v5M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z', '#C62828', 'Reportar un problema'),
       op('#/ajustes/copia', 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', '#1B7A36', 'Copia de seguridad', ultimaCopia ? `Última: ${nombreDia(ultimaCopia)}` : 'Sin copia')),
     h('div', { class: 'lista menu' },
       op('#/biblioteca', 'M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5 1z', '#6B3FA0', 'Biblioteca de comercios'),
@@ -131,7 +132,10 @@ export async function pintar(raiz, [seccionParam] = []) {
     h('div', { class: 'lista menu' },
       op('#/ajustes/seguridad', 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', '#44546A', 'Seguridad', pin ? 'PIN activado' : 'Sin PIN'),
       op('#/ajustes/apariencia', 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z', '#1C1C1E', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema]),
-      op('#/ajustes/almacenamiento', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', '#8E8E93', 'Almacenamiento', `${nMov} movimientos`)),
+      op('#/ajustes/almacenamiento', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', '#8E8E93', 'Almacenamiento', plural(nMov, 'movimiento'))),
+    h('div', { class: 'lista menu' },
+      op('#/ia', 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6', '#6B3FA0', 'Preguntar a la IA', 'Resumen anónimo para Claude'),
+      op('#/bienvenida', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16v-4M12 8h.01', '#0A66D8', 'Ver la bienvenida')),
     h('p', { class: 'pie' }, `Versión ${VERSION}`),
   );
 }
