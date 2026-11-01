@@ -356,3 +356,7 @@ input,select,textarea{font-size:16px}
 .barras,.barras *{stroke:none}
 .barras .eje{fill:var(--sec);font-weight:500}
 .grafica .area{stroke:none}
+.movimiento .cargos{display:flex;flex-direction:column;margin-top:8px}
+.movimiento .cargos .linea{padding:6px 0;border-top:1px solid var(--linea)}
+.movimiento .cargos .linea:first-child{border-top:0}
+.movimiento .cargo{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}

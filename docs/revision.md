@@ -57,3 +57,7 @@ Arreglos hechos en la revisión:
 - Hallazgo corregido: las barras de las gráficas heredaban el trazo negro de los iconos.
 - Sin conexión con el service worker y las cabeceras reales de `_headers`: 51 ficheros en caché; la app abre con la red cortada.
 - Pendiente: el aviso de versión nueva no tiene prueba automática (necesita dos despliegues); se verá al publicar la siguiente versión.
+
+# Revisión v2.0.1 (01-11-2026) — corrección
+- Problema reportado desde la app (v2.0.0, iPhone instalada): en Revisar, un grupo sumaba los cargos. Ahora muestra cada cargo con su fecha (hasta 6 y «y N más»). Prueba añadida.
+- 68 pruebas en verde.
