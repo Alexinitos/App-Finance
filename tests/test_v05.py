@@ -38,7 +38,7 @@ def test_copia_desde_ajustes(pagina):
     pagina.evaluate(SEMBRAR)
     ir(pagina, "inicio")
     expect(pagina.get_by_text("Haz una copia")).to_be_visible()
-    ir(pagina, "ajustes")
+    ir(pagina, "ajustes/copia")
     pagina.get_by_label("Contraseña de la copia", exact=True).fill("abc12345")
     pagina.get_by_label("Repite la contraseña").fill("abc12345")
     with pagina.expect_download() as d:
@@ -51,7 +51,7 @@ def test_copia_desde_ajustes(pagina):
 
 def test_pin_y_ocultar(pagina):
     pagina.evaluate(SEMBRAR)
-    ir(pagina, "ajustes")
+    ir(pagina, "ajustes/seguridad")
     pagina.get_by_role("button", name="Activar").click()
     pagina.get_by_label("Nuevo PIN").fill("2468")
     pagina.get_by_label("Repite el PIN").fill("2468")

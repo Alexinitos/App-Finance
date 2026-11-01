@@ -5,6 +5,7 @@ import os
 import pathlib
 
 import pytest
+from playwright.sync_api import expect
 from openpyxl import Workbook
 
 from ficheros import MOVS, ibercaja_raw
@@ -88,14 +89,14 @@ def test_aprende_al_confirmar(pagina, tmp_path):
     pagina.wait_for_selector(".movimiento")
     # Primero el comercio más repetido (2 compras iguales).
     assert pagina.inner_text(".comercio") == "Supermercado Ejemplo"
-    assert pagina.inner_text(".cuenta") == "1 de 4"
+    assert pagina.inner_text(".cuenta") == "1 de 3"
     pagina.get_by_role("button", name="Otra categoría").click()
     pagina.get_by_role("dialog", name="Elige categoría").get_by_role("button", name="Supermercado").click()
     assert pagina.get_by_role("switch", name="Recordar para Supermercado Ejemplo").is_checked()
-    pagina.get_by_role("button", name="Confirmar").click()
-    # La regla categoriza la segunda compra: quedan 2 (teléfono y Bizum).
-    from playwright.sync_api import expect
-    expect(pagina.locator(".cuenta")).to_have_text("2 de 4")
+    pagina.get_by_role("button", name="Confirmar 2").click()
+    expect(pagina.locator(".toast.visible")).to_contain_text("2 movimientos en Supermercado")
+    # Las dos compras iguales van en un grupo: quedan 2 grupos (teléfono y Bizum).
+    expect(pagina.locator(".cuenta")).to_have_text("2 de 3")
     estado = pagina.evaluate("""async () => {
       const db = await import('/js/db.js');
       const ms = await db.todos('movimientos');
@@ -164,7 +165,6 @@ def test_revisar_muestra_detalles(pagina, tmp_path):
     pagina.wait_for_selector(".movimiento")
     pagina.get_by_text("Mostrar detalles").click()
     det = pagina.locator(".detalles")
-    from playwright.sync_api import expect
     expect(det).to_contain_text("Tipo en el banco")
     expect(det).to_contain_text("Saldo después")
     expect(det).to_contain_text("Otras veces1 · media 20,63 €")

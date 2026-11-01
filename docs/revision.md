@@ -38,3 +38,12 @@ Arreglos hechos en la revisión:
 - Hallazgo: si se navegaba muy rápido, el navegador cancelaba la transición y quedaba un error en consola. Corregido.
 - Barrido de 14 pantallas a 390 y 1.280 px, tema claro y oscuro: sin errores, sin desbordamiento, controles con nombre accesible.
 - Sin conexión: 43 ficheros en caché (incluidos los iconos); la app abre con la red cortada.
+
+# Revisión v0.8.0 (01-11-2026)
+
+- 52 pruebas automáticas en verde (+2 locales con datos reales).
+- Con tu extracto y tu Excel: 141 pendientes (antes 148) agrupados en 102 tarjetas de Revisar.
+- Rendimiento con 10.000 movimientos: arranque 0,37 s; Revisar 0,09 s; Análisis 0,38 s.
+- Hallazgo: con la biblioteca ampliada (622 marcas) la búsqueda de comercios recorría todas las entradas en cada movimiento. Ahora usa un índice por primera palabra.
+- Barrido de 20 pantallas (incluidas Ideas, Biblioteca y las secciones de Ajustes) a 390 y 1.280 px: sin errores ni desbordamientos.
+- Sin conexión: 45 ficheros en caché.
