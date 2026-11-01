@@ -3,6 +3,8 @@ import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
 import { totales, rangoMes, rangoSemana, diasDelMes, estadoRutina, aviso, presupuestoEfectivo } from '../calculos.js';
 import { necesitaCopia } from '../copia.js';
+import { hayEjemplo, borrarEjemplo } from '../ejemplo.js';
+import { resumenSemana, ultimoLunes } from '../analisis.js';
 import { estado as estadoRecurrentes } from './recurrentes.js';
 import { cuentas, prevision } from '../patrimonio.js';
 import { h, poner, refrescar, icono, ICONOS, euros, eurosRedondo, hoyISO, nombreDia, MESES_LARGOS, anillo, tonoAviso, setOcultos, importesOcultos } from '../ui.js';
@@ -25,6 +27,8 @@ export async function pintar(raiz) {
   const copia = await necesitaCopia(hoy);
   const rec = await estadoRecurrentes();
   const prev = prevision(await cuentas(), rec.aprobados, hoy);
+  const dow = (new Date(hoy + 'T12:00:00').getDay() + 6) % 7;
+  const semana = [6, 0, 1].includes(dow) ? resumenSemana(movs, tipos, ultimoLunes(hoy)) : null;
   const proximos = rec.aprobados.filter((r) => r.proxima >= hoy && r.proxima <= new Date(Date.parse(hoy) + 7 * 86400000).toISOString().slice(0, 10) && r.importe < 0).slice(0, 3);
   const totalPres = cats.filter((c) => c.tipo === 'gasto').reduce((s, c) => s + (pres.get(c.id) || 0), 0);
   const porRevisar = movs.filter((m) => !m.categoria).length;
@@ -71,10 +75,17 @@ export async function pintar(raiz) {
         h('a', { class: 'boton-icono', href: '#/ideas', 'aria-label': 'Ideas y mejoras' }, icono('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z')),
         h('a', { class: 'boton-icono', href: '#/ajustes', 'aria-label': 'Ajustes' },
         icono('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 13.5a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V20a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H10a1.6 1.6 0 0 0 1-1.5V4a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V10a1.6 1.6 0 0 0 1.5 1H20a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z')))),
+    (await hayEjemplo()) ? h('div', { class: 'banda-ejemplo' }, h('span', {}, 'Estás viendo datos de ejemplo'),
+      h('button', { type: 'button', class: 'enlace fuerte', onclick: async () => { await borrarEjemplo(); location.hash = '#/importar'; } }, 'Borrar y empezar')) : null,
     tarjetaMes,
     top.length ? h('section', { class: 'tarjeta semana' },
       h('div', { class: 'linea' }, h('h2', {}, 'Esta semana'), h('span', { class: 'sec' }, euros(totalSemana))),
       h('div', { class: 'anillos' }, anillosSemana)) : null,
+    semana && !semana.vacia ? h('a', { class: 'tarjeta fila tarjeta-semana', href: '#/semana' },
+      h('span', { class: 'icono' }, icono('M4 5h16v15H4zM4 10h16M9 3v4M15 3v4')),
+      h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Tu semana: ${eurosRedondo(semana.total)}`),
+        h('span', { class: 'sub' }, semana.pct === null ? 'Ver resumen' : `${semana.pct > 0 ? '+' : '−'}${Math.abs(semana.pct)} % frente a tu media`)),
+      icono('M9 5.5 15.5 12 9 18.5')) : null,
     porRevisar ? h('a', { class: 'tarjeta fila aviso-revisar', href: '#/revisar' },
       h('span', { class: 'icono' }, icono(ICONOS.revisar)),
       h('span', { class: 'txt' }, h('span', { class: 'nom' }, `${porRevisar} por revisar`), h('span', { class: 'sub' }, 'Un minuto y listo')),
