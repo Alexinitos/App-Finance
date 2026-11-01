@@ -26,12 +26,12 @@ def test_tema_oscuro(pagina):
     ir_a(pagina, "ajustes/apariencia")
     pagina.get_by_role("button", name="Oscuro").click()
     fondo = pagina.evaluate("getComputedStyle(document.body).backgroundColor")
-    assert fondo == "rgb(0, 0, 0)" and pagina.evaluate("document.documentElement.classList.contains('oscuro')")
+    assert fondo == "rgb(11, 13, 16)" and pagina.evaluate("document.documentElement.classList.contains('oscuro')")
     pagina.wait_for_timeout(300)  # la preferencia se guarda justo después de aplicarse
     pagina.reload()
     pagina.locator('body[data-ruta="#/ajustes/apariencia"]').wait_for(state="attached")
     expect(pagina.locator("html")).to_have_class(__import__("re").compile("oscuro"))
-    assert pagina.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
+    assert pagina.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(11, 13, 16)"
     pagina.get_by_role("button", name="Claro").click()
     assert pagina.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(242, 242, 247)"
 
@@ -42,7 +42,7 @@ def test_tema_automatico_sigue_al_sistema(navegador, servidor):
     p.goto(servidor + "/index.html")
     p.wait_for_selector("#v")
     assert p.evaluate("document.documentElement.classList.contains('oscuro')")
-    assert p.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
+    assert p.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(11, 13, 16)"
     ctx.close()
 
 

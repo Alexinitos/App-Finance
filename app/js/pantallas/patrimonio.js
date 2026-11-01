@@ -4,8 +4,8 @@ import { cuentas, serieMensual, progresoObjetivo, TIPOS_CUENTA } from '../patrim
 import { h, poner, refrescar, icono, euros, eurosRedondo, nombreDia, hoyISO, leerEuros, MESES_LARGOS, enfocarSiTeclado } from '../ui.js';
 
 const ICONO = {
-  cuenta: ['M3.5 9.5 12 4l8.5 5.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M4 19.5h16', '#E7F0FD', '#0A66D8'],
-  ahorro: ['M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', '#E6F4EA', '#1B7A36'],
+  cuenta: ['M3.5 9.5 12 4l8.5 5.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M4 19.5h16', 'var(--azul-suave)', 'var(--azul)'],
+  ahorro: ['M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', 'var(--verde-suave)', 'var(--verde)'],
   inversion: ['M3.5 17 9.5 11l4 4 7-7.5M15 7.5h5.5V13', '#F0E9FB', '#6B3FA0'],
 };
 const RANGOS = [['6m', '6 m', 6], ['1a', '1 a', 12], ['5a', '5 a', 60]];
@@ -105,9 +105,9 @@ export async function pintar(raiz, [rangoParam] = []) {
   const filaObjetivo = (o) => {
     const p = progresoObjetivo(o, lista, hoy);
     const barra = h('div', { class: 'barra-pres' }, h('div'));
-    barra.style.background = '#E6F4EA';
+    barra.style.background = 'var(--verde-suave)';
     barra.firstChild.style.width = Math.round(p.fraccion * 100) + '%';
-    barra.firstChild.style.background = '#1B7A36';
+    barra.firstChild.style.background = 'var(--verde)';
     const [a, m] = (o.fecha || '').split('-').map(Number);
     return h('div', { class: 'tarjeta objetivo' },
       h('div', { class: 'linea' }, h('b', {}, o.nombre), h('span', { class: 'sec' }, Math.round(p.fraccion * 100) + ' %')),

@@ -58,7 +58,7 @@ export async function pintar(raiz) {
     const c = mapa.get(id);
     const semanal = Math.round(((pres.get(id) || 0) * 7) / diasDelMes(mes));
     const nivel = semanal ? aviso(v, semanal) : 0;
-    const [color, pista] = !semanal ? [c.tinta, c.fondo] : nivel >= 90 ? tonoAviso(nivel) : ['#1B7A36', '#E6F4EA'];
+    const [color, pista] = !semanal ? [c.tinta, c.fondo] : nivel >= 90 ? tonoAviso(nivel) : ['var(--verde)', 'var(--verde-suave)'];
     const ic = icono(c.icono);
     ic.style.color = color;
     return h('div', { class: 'anillo-semana' },

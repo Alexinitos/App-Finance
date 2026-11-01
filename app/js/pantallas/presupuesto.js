@@ -26,7 +26,7 @@ export async function pintar(raiz, [mesParam] = []) {
     const barra = h('div', { class: 'barra-pres' }, h('div'));
     barra.style.background = pista;
     barra.firstChild.style.width = (presupuesto ? Math.min(100, Math.round((gastado / presupuesto) * 100)) : 0) + '%';
-    barra.firstChild.style.background = c.tipo === 'ahorro' ? '#1B7A36' : color;
+    barra.firstChild.style.background = c.tipo === 'ahorro' ? 'var(--verde)' : color;
     const cifra = h('button', { type: 'button', class: 'cifra-pres', 'aria-label': `Presupuesto de ${c.nombre}`,
       onclick: () => editar(c, base.get(c.id) || 0, cifra) }, `${eurosRedondo(gastado).replace(' €', '')} / ${presupuesto ? eurosRedondo(presupuesto) : '—'}`);
     if (nivel >= 100 && c.tipo === 'gasto') cifra.classList.add('rojo');

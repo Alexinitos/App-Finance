@@ -41,11 +41,16 @@ const I = {
   balanza: 'M12 4v16M5 20h14M6 8h12M6 8l-3 6a3 3 0 0 0 6 0L6 8ZM18 8l-3 6a3 3 0 0 0 6 0l-3-6Z',
 };
 
-const C = {
-  verde: ['#E6F4EA', '#1B7A36'], azul: ['#E7F0FD', '#0A66D8'], naranja: ['#FDEEE1', '#C2570C'],
-  morado: ['#F0E9FB', '#6B3FA0'], rosa: ['#FBE7EF', '#B0245A'], gris: ['#E8EDF3', '#44546A'],
-  ocre: ['#FBF1D3', '#8A6100'], turquesa: ['#E0F4F4', '#0B7A7A'],
+// v2.2: colores como variables CSS (cambian solos con el tema). LEGADO traduce los colores guardados antes.
+const COLORES = ['verde', 'azul', 'naranja', 'morado', 'rosa', 'gris', 'ocre', 'turquesa'];
+const C = Object.fromEntries(COLORES.map((n) => [n, [`var(--c-${n}-f)`, `var(--c-${n}-t)`]]));
+const LEGADO = {
+  '#1B7A36': 'verde', '#0A66D8': 'azul', '#C2570C': 'naranja', '#6B3FA0': 'morado', '#B0245A': 'rosa', '#44546A': 'gris', '#8A6100': 'ocre', '#0B7A7A': 'turquesa',
 };
+export function conTonos(c) {
+  const n = LEGADO[String(c.tinta || '').toUpperCase()];
+  return n ? { ...c, fondo: C[n][0], tinta: C[n][1] } : c;
+}
 
 // [id, nombre, grupo, tipo, icono, color]
 const BASE = [
@@ -93,7 +98,7 @@ export const CATALOGO = BASE.map(([id, nombre, grupo, tipo, icono, color], orden
   id, nombre, grupo, tipo, icono: I[icono], fondo: C[color][0], tinta: C[color][1], orden, oculta: false,
 }));
 
-export const PENDIENTE = { id: null, nombre: 'Por revisar', icono: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01', fondo: '#FFF1E0', tinta: '#B45309' };
+export const PENDIENTE = { id: null, nombre: 'Por revisar', icono: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01', fondo: 'var(--naranja-suave)', tinta: 'var(--naranja-texto)' };
 
 // Nombres del Excel (hoja Lista y Base de Mapeo) → id del catálogo.
 const ALIAS = {

@@ -25,7 +25,7 @@ export async function pintar(raiz) {
     const fecha = new Date(finP).toISOString().slice(0, 10);
     const ok = dentro.length > 0;
     const ic = h('span', { class: 'icono pequeno' }, icono(ok ? ICONOS.ok : 'M6 12h12'));
-    ic.style.background = ok ? '#E6F4EA' : '#FFF1E0'; ic.style.color = ok ? '#1B7A36' : '#B45309';
+    ic.style.background = ok ? 'var(--verde-suave)' : 'var(--naranja-suave)'; ic.style.color = ok ? 'var(--verde)' : 'var(--naranja-texto)';
     filas.push(h('div', { class: 'fila' }, ic,
       h('span', { class: 'txt' }, h('span', { class: 'nom' }, i === 0 ? 'Este periodo' : 'Hasta ' + nombreDia(fecha))),
       h('span', { class: 'sec' }, ok ? plural(n, 'nuevo') : 'Sin importar')));

@@ -1,6 +1,6 @@
 // Puente entre el motor de categorización y la base de datos.
 import * as db from './db.js';
-import { CATALOGO } from './categorias.js';
+import { CATALOGO, conTonos } from './categorias.js';
 import { categorizar, aplicar, historialDe, detectarTitular } from './categorizar.js';
 import { entrenar, evaluar } from './modelo.js';
 
@@ -9,7 +9,7 @@ export async function sembrarCategorias() {
 }
 
 export async function categorias() {
-  return (await db.todos('categorias')).sort((a, b) => a.orden - b.orden);
+  return (await db.todos('categorias')).map(conTonos).sort((a, b) => a.orden - b.orden);
 }
 
 export async function contexto(extra = []) {

@@ -80,7 +80,7 @@ export async function pintar(raiz) {
     poner(contenedor, vis.slice(0, 300).map((c) => {
       const cat = mapa.get(c.categoria);
       const ic = h('span', { class: 'icono' }, icono(cat?.icono || 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01'));
-      ic.style.background = cat?.fondo || '#FFF1E0'; ic.style.color = cat?.tinta || '#B45309';
+      ic.style.background = cat?.fondo || 'var(--naranja-suave)'; ic.style.color = cat?.tinta || 'var(--naranja-texto)';
       return h('button', { type: 'button', class: 'fila comercio-fila', 'aria-label': `Editar ${c.nombre}`, onclick: () => editar(c) }, ic,
         h('span', { class: 'txt' }, h('span', { class: 'nom' }, c.nombre), h('span', { class: 'sub' }, `${cat?.nombre || 'Sin categoría'} · ${c.origen}`)),
         h('span', { class: 'sec der' }, h('span', {}, `${c.movs.length}×`), h('span', { class: 'pequeno-txt' }, euros(Math.abs(c.total)))));

@@ -80,7 +80,7 @@ export async function pintar(raiz, [mesParam] = []) {
     tarjeta('Ahorro',
       h('div', { class: 'linea' }, h('span', { class: 'grande-2' + (tasaMes.ahorro < 0 ? ' rojo' : ' ingreso'), id: 'tasa-ahorro' }, tasaMes.tasa === null ? '—' : Math.round(tasaMes.tasa * 100) + ' %'),
         h('span', { class: 'sec' }, tasaMes.tasa === null ? 'Sin ingresos este mes' : `${eurosRedondo(tasaMes.ahorro)} de ${eurosRedondo(tasaMes.ingresos)}`)),
-      barras(tasa.map((t) => ({ mes: t.mes, valor: t.ahorro, conDatos: t.conDatos })), { color: '#1B7A36', etiqueta: 'Ahorro de los últimos 6 meses' })),
+      barras(tasa.map((t) => ({ mes: t.mes, valor: t.ahorro, conDatos: t.conDatos })), { color: 'var(--verde)', etiqueta: 'Ahorro de los últimos 6 meses' })),
 
     tarjeta('Frente a tu media',
       h('p', { class: 'sec' }, comp.meses ? `${MESES_LARGOS[m - 1]} frente a la media de ${comp.meses === 1 ? 'el mes anterior' : `los ${comp.meses} meses anteriores`}` : 'Aún no hay meses anteriores para comparar'),
