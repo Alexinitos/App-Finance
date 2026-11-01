@@ -360,3 +360,16 @@ input,select,textarea{font-size:16px}
 .movimiento .cargos .linea{padding:6px 0;border-top:1px solid var(--linea)}
 .movimiento .cargos .linea:first-child{border-top:0}
 .movimiento .cargo{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.chip .pct,.op-cat .pct{color:var(--sec);font-size:13px;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true] .pct{color:var(--azul)}
+/* v2.1: gastos compartidos y devoluciones */
+.sugerencia-dev{display:flex;flex-direction:column;gap:6px;border:1px solid var(--azul-suave)}
+.sugerencia-dev .acciones{gap:8px;margin-top:4px}
+.sugerencia-dev .acciones .boton{flex:1;height:44px}
+.boton.secundario{background:var(--azul-suave);color:var(--azul)}
+.paso-num{display:flex;align-items:center;gap:4px}
+.paso-num b{min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
+.paso-num .boton-icono{font-size:22px}
+.paso-num .boton-icono:disabled{opacity:.35}
+.compartido .linea{padding:8px 0;border-top:1px solid var(--linea)}
+.naranja{color:var(--naranja-texto)}

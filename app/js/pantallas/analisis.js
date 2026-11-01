@@ -4,6 +4,7 @@ import { categorias } from '../clasificador.js';
 import { estado as estadoRecurrentes } from './recurrentes.js';
 import { comparativa, tendencia, tasaAhorro, ritmo, suscripcionesAlAño, gastoHormiga, topComercios } from '../analisis.js';
 import { mesRelativo, rangoMes } from '../calculos.js';
+import { pendientesDeCobro } from '../compartidos.js';
 import { h, plural, poner, refrescar, icono, eurosRedondo, hoyISO, MESES_LARGOS, mapaCategorias, barras } from '../ui.js';
 
 let categoriaTendencia = '';
@@ -53,6 +54,9 @@ export async function pintar(raiz, [mesParam] = []) {
   const top = topComercios(movs, desde3, fin);
 
   const pendientes = movs.filter((x) => !x.categoria && x.fecha.startsWith(mes)).length;
+  // B-085: gastos compartidos que aún no te han devuelto.
+  const deben = pendientesDeCobro(movs, hoy);
+  const totalDeben = deben.reduce((s, x) => s + x.debe, 0);
 
   poner(raiz,
     h('div', { class: 'cabecera' },
@@ -62,6 +66,11 @@ export async function pintar(raiz, [mesParam] = []) {
         h('span', { class: 'mes-actual' }, MESES_LARGOS[m - 1].slice(0, 3) + (a !== Number(hoy.slice(0, 4)) ? ' ' + a : '')),
         h('a', { href: `#/analisis/${mesRelativo(mes, 1)}`, 'aria-label': 'Mes siguiente' }, icono('M9.5 6l6 6-6 6')))),
     pendientes ? h('a', { class: 'franja', href: '#/revisar' }, h('b', {}, pendientes), h('span', {}, 'sin categoría este mes'), h('span', { class: 'accion' }, 'Revisar')) : null,
+
+    deben.length ? h('section', { class: 'tarjeta insight', id: 'te-deben' }, h('h2', {}, 'Te deben'),
+      h('span', { class: 'grande-2 naranja' }, eurosRedondo(totalDeben)),
+      h('div', { class: 'lista-compacta' }, deben.slice(0, 5).map((x) => h('a', { class: 'linea', href: `#/movimiento/${x.m.id}` },
+        h('span', {}, x.m.nombre, h('span', { class: 'sec' }, ` · ${x.m.fecha.slice(8)}/${x.m.fecha.slice(5, 7)}`)), h('b', {}, eurosRedondo(x.debe)))))) : null,
 
     rit ? tarjeta('Ritmo del mes',
       h('div', { class: 'linea' }, h('span', { class: 'sec' }, `Día ${rit.dia} de ${rit.dias}`), h('span', { class: 'sec' }, `Llevas ${eurosRedondo(rit.gastado)}`)),

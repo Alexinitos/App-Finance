@@ -1,6 +1,7 @@
 // Detalle de un movimiento: categoría, etiquetas (B-020), reembolso (B-021) y división (B-022).
 import * as db from '../db.js';
-import { categorias } from '../clasificador.js';
+import { categorias, enlazarDevolucion } from '../clasificador.js';
+import { miParte, teDeben, sugerirDevolucion } from '../compartidos.js';
 import { h, refrescar, poner, icono, euros, nombreDia, mapaCategorias, leerEuros, avisar } from '../ui.js';
 
 export async function pintar(raiz, [idParam] = []) {
@@ -32,15 +33,41 @@ export async function pintar(raiz, [idParam] = []) {
     const gastos = (await db.todos('movimientos')).filter((g) => g.importe < 0 && g.fecha >= desde && g.fecha <= m.fecha && g.categoria && mapa.get(g.categoria)?.tipo === 'gasto')
       .sort((a, b) => (b.fecha > a.fecha ? 1 : -1)).slice(0, 40);
     const vinculado = m.reembolsa ? await db.obtener('movimientos', m.reembolsa) : null;
+    const sug = vinculado ? null : sugerirDevolucion(m, await db.todos('movimientos'), new Map(cats.map((c) => [c.id, c.tipo])));
     reembolso = [h('div', { class: 'dia' }, 'Reembolso'),
       h('div', { class: 'tarjeta' },
         vinculado ? h('p', { class: 'ok' }, `Devuelve parte de ${vinculado.nombre} (${euros(-vinculado.importe)}, ${nombreDia(vinculado.fecha)})`) : null,
+        sug ? h('div', { class: 'sugerencia-dev' }, h('span', {}, `¿Es la devolución de ${sug.gasto.nombre} (${euros(-sug.gasto.importe)}, ${nombreDia(sug.gasto.fecha)})?`),
+          h('button', { type: 'button', class: 'boton', onclick: async () => { await enlazarDevolucion(m, sug); refrescar(); } }, sug.personas > 1 ? `Sí, entre ${sug.personas}` : 'Sí')) : null,
         h('select', { class: 'campo', 'aria-label': 'Reembolso de un gasto', onchange: async (e) => {
           const g = gastos.find((x) => x.id === e.target.value);
           if (!g) return guardar({ reembolsa: null });
           guardar({ reembolsa: g.id, categoria: g.categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'reembolso' });
         } }, h('option', { value: '' }, vinculado ? 'Quitar enlace' : 'Es la devolución de un gasto…'),
           gastos.map((g) => h('option', { value: g.id, selected: g.id === m.reembolsa }, `${nombreDia(g.fecha)} · ${g.nombre} · ${euros(-g.importe)}`))))];
+  }
+
+  // B-085: gasto compartido.
+  let compartido = null;
+  if (m.importe < 0) {
+    const todosMovs = await db.todos('movimientos');
+    const activo = !!m.compartido;
+    const personas = m.compartido?.personas || 2;
+    const devoluciones = todosMovs.filter((x) => x.reembolsa === m.id);
+    const cambiar = (cambio) => guardar({ compartido: cambio, partes: null });
+    compartido = [h('div', { class: 'dia' }, 'Compartido'),
+      h('div', { class: 'tarjeta compartido' },
+        h('label', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Gasto compartido'), h('span', { class: 'sub' }, 'Solo cuenta tu parte')),
+          h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: activo, 'aria-label': 'Gasto compartido',
+            onchange: (e) => cambiar(e.target.checked ? { personas } : null) })),
+        activo ? h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Entre')),
+          h('div', { class: 'paso-num' },
+            h('button', { type: 'button', class: 'boton-icono', 'aria-label': 'Una persona menos', disabled: personas <= 2, onclick: () => cambiar({ personas: personas - 1 }) }, '−'),
+            h('b', { id: 'personas' }, `${personas} personas`),
+            h('button', { type: 'button', class: 'boton-icono', 'aria-label': 'Una persona más', disabled: personas >= 20, onclick: () => cambiar({ personas: personas + 1 }) }, '+'))) : null,
+        activo ? h('div', { class: 'linea' }, h('span', { class: 'sec' }, 'Tu parte'), h('b', { id: 'mi-parte' }, euros(miParte(m)))) : null,
+        activo ? h('div', { class: 'linea' }, h('span', { class: 'sec' }, 'Te deben'), h('b', { id: 'te-deben', class: teDeben(m, todosMovs) ? 'naranja' : 'ingreso' }, teDeben(m, todosMovs) ? euros(teDeben(m, todosMovs)) : 'Nada')) : null,
+        devoluciones.length ? h('div', { class: 'lista-compacta' }, devoluciones.map((d) => h('a', { class: 'linea', href: `#/movimiento/${d.id}` }, h('span', {}, d.nombre), h('span', { class: 'ingreso' }, euros(d.importe, { signo: true }))))) : null)];
   }
 
   // División en partes
@@ -89,9 +116,11 @@ export async function pintar(raiz, [idParam] = []) {
         onclick: () => guardar({ etiquetas: etiquetas.filter((x) => x !== t) }) }, '#' + t + ' ×'))),
       nuevaEtq),
     reembolso,
+    compartido,
     h('div', { class: 'dia' }, 'Dividir'),
     m.partes?.length ? null : abrirDividir,
     zonaPartes,
   );
   if (m.partes?.length) pintarPartes(partes);
 }
+
