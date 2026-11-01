@@ -181,7 +181,7 @@ export function avisar(texto, { accion, alPulsar, duracion = 4500 } = {}) {
 }
 
 // Hoja inferior para elegir categoría: rejilla con iconos, agrupada y con búsqueda. Resuelve con el id o null.
-export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', permitirTodas = false, recientes = [] } = {}) {
+export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', permitirTodas = false, recientes = [], probables = [] } = {}) {
   return new Promise((resolver) => {
     const visibles = cats.filter((c) => !c.oculta);
     const buscar = h('input', { type: 'search', class: 'campo', placeholder: 'Buscar categoría', 'aria-label': 'Buscar categoría' });
@@ -192,18 +192,22 @@ export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', pe
       h('div', { class: 'cab' }, h('h2', { tabindex: '-1' }, titulo), h('button', { type: 'button', class: 'enlace', onclick: () => cerrar(undefined) }, 'Cancelar')),
       h('div', { class: 'busca' }, buscar), cuerpo);
     fondo.append(hoja);
-    function opcion(c) {
+    const pctDe = new Map(probables);
+    function opcion(c, conPct = false) {
       const ic = h('span', { class: 'icono' }, icono(c.icono));
       ic.style.background = c.fondo; ic.style.color = c.tinta;
-      return h('button', { type: 'button', class: 'op-cat', 'aria-pressed': String(c.id === actual), onclick: () => cerrar(c.id) }, ic, h('span', {}, c.nombre));
+      return h('button', { type: 'button', class: 'op-cat', 'aria-pressed': String(c.id === actual), onclick: () => cerrar(c.id) }, ic, h('span', {}, c.nombre),
+        conPct && pctDe.has(c.id) ? h('span', { class: 'pct' }, `${pctDe.get(c.id)} %`) : null);
     }
     function pintarOpciones() {
       const q = sinAcentosUI(buscar.value.trim());
       const lista = visibles.filter((c) => !q || sinAcentosUI(c.nombre + ' ' + c.grupo).includes(q));
       const grupos = [...new Set(lista.map((c) => c.grupo))];
-      const rec = q ? [] : recientes.map((id) => visibles.find((c) => c.id === id)).filter(Boolean);
+      const prob = q ? [] : [...pctDe.keys()].map((id) => visibles.find((c) => c.id === id)).filter(Boolean).slice(0, 4);
+      const rec = q ? [] : recientes.filter((id) => !pctDe.has(id)).map((id) => visibles.find((c) => c.id === id)).filter(Boolean);
       poner(cuerpo,
         permitirTodas && !q ? h('button', { type: 'button', class: 'chip', onclick: () => cerrar(null) }, 'Todas las categorías') : null,
+        prob.length ? [h('div', { class: 'dia' }, 'Más probables'), h('div', { class: 'rejilla probables' }, prob.map((c) => opcion(c, true)))] : null,
         rec.length ? [h('div', { class: 'dia' }, 'Recientes'), h('div', { class: 'rejilla recientes' }, rec.map(opcion))] : null,
         grupos.map((g) => [h('div', { class: 'dia' }, g), h('div', { class: 'rejilla' }, lista.filter((c) => c.grupo === g).map(opcion))]),
         lista.length ? null : h('p', { class: 'vacio' }, 'Sin resultados'));
