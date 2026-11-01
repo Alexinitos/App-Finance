@@ -25,6 +25,8 @@ def test_grupos_saltar_y_aceptar(pagina):
     expect(pagina.locator(".cuenta")).to_have_text("1 de 3")
     expect(pagina.locator(".comercio")).to_have_text("Cafe Luna")
     expect(pagina.get_by_role("button", name="Confirmar 3")).to_be_visible()
+    # Sin sumar: cada cargo con su fecha.
+    expect(pagina.locator(".movimiento .cargo")).to_have_text(["2,50 €", "3,00 €", "2,50 €"])
     # Saltar lo manda al final.
     pagina.get_by_role("button", name="Saltar").click()
     expect(pagina.locator(".comercio")).to_have_text("Bizum · Ana Perez")

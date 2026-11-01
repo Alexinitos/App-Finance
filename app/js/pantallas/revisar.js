@@ -206,8 +206,13 @@ export async function pintar(raiz, [idUnico] = []) {
         h('span', { class: 'sec' }, g.movs.length > 1 ? `${g.movs.length} movimientos · ${g.movs[g.movs.length - 1].fecha === m.fecha ? nombreDia(m.fecha) : `del ${nombreDia(g.movs[g.movs.length - 1].fecha)} al ${nombreDia(m.fecha)}`}` : nombreDia(m.fecha)),
         h('h1', { class: 'comercio' }, m.nombre),
         h('span', { class: 'bruto' }, m.descripcion || m.concepto),
-        h('span', { class: 'importe' + (g.total > 0 ? ' ingreso' : '') }, g.total < 0 ? euros(-g.total) : euros(g.total, { signo: true })),
-        g.movs.length > 1 ? h('span', { class: 'sec' }, `en total · ${euros(Math.round(Math.abs(g.total) / g.movs.length))} de media`) : null),
+        // Un movimiento: su importe en grande. Varios: cada cargo con su fecha, sin sumar (problema reportado en la v2.0.0).
+        g.movs.length === 1
+          ? h('span', { class: 'importe' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true }))
+          : h('div', { class: 'cargos' }, g.movs.slice(0, 6).map((x) => h('div', { class: 'linea' },
+              h('span', { class: 'sec' }, nombreDia(x.fecha)),
+              h('span', { class: 'cargo' + (x.importe > 0 ? ' ingreso' : '') }, x.importe < 0 ? euros(-x.importe) : euros(x.importe, { signo: true })))),
+            g.movs.length > 6 ? h('span', { class: 'sec' }, `y ${g.movs.length - 6} más`) : null)),
       h('div', { class: 'cabecera-cat' }, titulo, nivel),
       h('div', { class: 'chips' }, chips, selector),
       puedeRecordar ? h('label', { class: 'tarjeta fila interruptor-fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Recordar para ${m.nombre}`)), recordar) : null,
