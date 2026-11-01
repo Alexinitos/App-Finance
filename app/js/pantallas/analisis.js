@@ -4,40 +4,10 @@ import { categorias } from '../clasificador.js';
 import { estado as estadoRecurrentes } from './recurrentes.js';
 import { comparativa, tendencia, tasaAhorro, ritmo, suscripcionesAlAño, gastoHormiga, topComercios } from '../analisis.js';
 import { mesRelativo, rangoMes } from '../calculos.js';
-import { h, poner, refrescar, icono, eurosRedondo, hoyISO, MESES_LARGOS, mapaCategorias } from '../ui.js';
+import { h, plural, poner, refrescar, icono, eurosRedondo, hoyISO, MESES_LARGOS, mapaCategorias, barras } from '../ui.js';
 
-const SVG = 'http://www.w3.org/2000/svg';
-const MES_CORTO = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 let categoriaTendencia = '';
 let topModo = 'importe';
-
-function el(tag, attrs) {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  return e;
-}
-
-// Barras por mes. valores: [{mes, valor, conDatos}]; destaca el último.
-function barras(puntos, { formato = eurosRedondo, color = '#0A66D8', etiqueta } = {}) {
-  const W = 320, H = 130, base = 110;
-  const max = Math.max(1, ...puntos.map((p) => Math.abs(p.valor ?? 0)));
-  const ancho = W / puntos.length;
-  const s = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'barras', role: 'img', 'aria-label': etiqueta || puntos.map((p) => `${p.mes}: ${p.conDatos ? formato(p.valor) : 'sin datos'}`).join(', ') });
-  puntos.forEach((p, i) => {
-    const alto = p.conDatos ? Math.max(2, (Math.abs(p.valor) / max) * 90) : 0;
-    const x = i * ancho + ancho * 0.2;
-    if (p.conDatos) {
-      const r = el('rect', { x: x.toFixed(1), y: (base - alto).toFixed(1), width: (ancho * 0.6).toFixed(1), height: alto.toFixed(1), rx: 3,
-        fill: i === puntos.length - 1 ? color : '#C9DBF5', 'fill-opacity': p.valor < 0 ? 0.5 : 1 });
-      const t = el('title', {}); t.textContent = `${MESES_LARGOS[Number(p.mes.slice(5)) - 1]}: ${formato(p.valor)}`; r.append(t);
-      s.append(r);
-    } else s.append(el('rect', { x: x.toFixed(1), y: base - 2, width: (ancho * 0.6).toFixed(1), height: 2, fill: '#E5E5EA' }));
-    const lab = el('text', { x: (x + ancho * 0.3).toFixed(1), y: H - 4, 'text-anchor': 'middle', class: 'eje' });
-    lab.textContent = MES_CORTO[Number(p.mes.slice(5)) - 1];
-    s.append(lab);
-  });
-  return s;
-}
 
 function tarjeta(titulo, ...hijos) {
   return h('section', { class: 'tarjeta insight' }, h('h2', {}, titulo), ...hijos);
@@ -108,7 +78,7 @@ export async function pintar(raiz, [mesParam] = []) {
       h('div', { class: 'lista-compacta' }, comp.filas.slice(0, 6).map((f) => {
         const c = mapa.get(f.id);
         const sube = f.dif > 0;
-        return h('div', { class: 'fila comp', 'data-cat': f.id }, icoCat(c),
+        return h('a', { class: 'fila comp', 'data-cat': f.id, href: `#/categoria/${f.id}/${mes}` }, icoCat(c),
           h('span', { class: 'txt' }, h('span', { class: 'nom' }, c?.nombre || 'Otros'), h('span', { class: 'sub' }, `${eurosRedondo(f.ahora)} · media ${eurosRedondo(f.media)}`)),
           h('span', { class: 'variacion ' + (sube ? 'sube' : 'baja') }, f.pct === null ? 'nuevo' : `${sube ? '+' : '−'}${Math.abs(f.pct)} %`));
       }))),
@@ -127,7 +97,7 @@ export async function pintar(raiz, [mesParam] = []) {
     tarjeta('Gasto hormiga',
       hormiga.filas.length
         ? [h('p', { class: 'frase' }, 'Pequeños gastos frecuentes: ', h('b', { id: 'hormiga-total' }, eurosRedondo(hormiga.total)), ' al año'),
-          h('div', { class: 'lista-compacta' }, hormiga.filas.slice(0, 5).map((f) => h('div', { class: 'linea' }, h('span', {}, `${f.nombre} · ${f.veces} veces`), h('span', { class: 'sec' }, `${eurosRedondo(f.alAño)}/año`))))]
+          h('div', { class: 'lista-compacta' }, hormiga.filas.slice(0, 5).map((f) => h('div', { class: 'linea' }, h('span', {}, `${f.nombre} · ${plural(f.veces, 'vez', 'veces')}`), h('span', { class: 'sec' }, `${eurosRedondo(f.alAño)}/año`))))]
         : h('p', { class: 'sec' }, 'No hay gastos pequeños repetidos')),
 
     tarjeta('Dónde más gastas',
@@ -137,6 +107,6 @@ export async function pintar(raiz, [mesParam] = []) {
       h('div', { class: 'lista-compacta' }, (topModo === 'importe' ? top.porImporte : top.porVisitas).map((x, i) => h('div', { class: 'fila top' },
         h('span', { class: 'puesto' }, i + 1), icoCat(mapa.get(x.categoria)),
         h('span', { class: 'txt' }, h('span', { class: 'nom' }, x.nombre)),
-        h('span', { class: 'sec' }, topModo === 'importe' ? eurosRedondo(x.total) : `${x.veces} veces`))))),
+        h('span', { class: 'sec' }, topModo === 'importe' ? eurosRedondo(x.total) : plural(x.veces, 'vez', 'veces')))))),
   );
 }

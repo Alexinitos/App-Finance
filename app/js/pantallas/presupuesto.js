@@ -31,8 +31,8 @@ export async function pintar(raiz, [mesParam] = []) {
       onclick: () => editar(c, base.get(c.id) || 0, cifra) }, `${eurosRedondo(gastado).replace(' €', '')} / ${presupuesto ? eurosRedondo(presupuesto) : '—'}`);
     if (nivel >= 100 && c.tipo === 'gasto') cifra.classList.add('rojo');
     const extra = arrastrado.get(c.id);
-    return h('div', { class: 'fila pres', 'data-cat': c.id }, ic,
-      h('div', { class: 'txt' }, h('div', { class: 'linea' }, h('span', { class: 'nom' }, c.nombre),
+    return h('div', { class: 'fila pres', 'data-cat': c.id }, h('a', { href: `#/categoria/${c.id}/${mes}`, 'aria-label': `Ver ${c.nombre}`, class: 'enlace-icono' }, ic),
+      h('div', { class: 'txt' }, h('div', { class: 'linea' }, h('a', { class: 'nom', href: `#/categoria/${c.id}/${mes}` }, c.nombre),
         extra ? h('span', { class: 'arrastre', title: 'Del mes anterior' }, eurosRedondo(extra).replace(/^(?!-)/, '+')) : null,
         nivel && c.tipo === 'gasto' ? h('span', { class: 'aviso-pct', 'data-nivel': nivel }, nivel === 100 ? 'Pasado' : nivel + ' %') : null, cifra), barra));
   }
