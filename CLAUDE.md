@@ -16,7 +16,8 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - `app/` es lo único publicado. `index.html` + `estilos.css` + módulos ES en `app/js/`; cada pantalla en `app/js/pantallas/` y se carga al entrar en ella.
 - Datos: `db.js` (IndexedDB, esquema 4, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
 - Importación: `xlsx.js` + `zip.js` (sin librerías) → perfiles de banco en `perfiles/` → `saldos.js` → `importar.js`.
-- Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas) con `biblioteca.js` (marcas comunes) y la biblioteca personal del Excel; `clasificador.js` conecta con la base de datos.
+- Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas fijas y luego mezcla de fuentes con probabilidad) con `biblioteca.js` (marcas comunes), la biblioteca personal del Excel y `modelo.js` (bayesiano ingenuo que se reentrena con lo confirmado); `clasificador.js` conecta con la base de datos y guarda el aprendizaje (acierto por fuente y umbral para el 95 %).
+- Gastos compartidos y devoluciones: `compartidos.js` (tu parte, te deben, Bizum recibido ↔ gasto reciente).
 - Cálculos puros: `calculos.js`, `analisis.js`, `recurrentes.js`, `patrimonio.js`, `ia.js`.
 - `sw.js`: caché por versión (`finanzas-vX.Y.Z`) con todos los ficheros; aviso de versión nueva en la app.
 
@@ -42,6 +43,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - 31-10-2026 · Pestaña Análisis en el centro de la barra, en lugar del botón + (usuario).
 - 01-11-2026 · Sin zoom, como una app (usuario). Se acepta la pérdida de esa ayuda de accesibilidad; el tamaño de texto del sistema sigue funcionando.
 - 01-11-2026 · Versiones grandes: v2.0 con 20 tickets, entera aunque se alargue (usuario).
+- 01-11-2026 · v2.1: categorización probabilística que se ajusta sola, con objetivo de 95 % de acierto en lo asignado solo (usuario).
 - 01-11-2026 · Lecciones de Fitness no adoptadas: «+» flotante y quitar colores por categoría.
 
 ## Preguntas abiertas

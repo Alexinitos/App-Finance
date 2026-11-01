@@ -36,7 +36,7 @@ def test_grupos_saltar_y_aceptar(pagina):
     expect(pagina.locator(".comercio")).to_have_text("Cafe Luna")
     # Aceptar pasa al siguiente al momento y guarda los 3.
     pagina.get_by_role("button", name="Otra categoría").click()
-    pagina.get_by_role("dialog", name="Elige categoría").get_by_role("button", name="Bar").click()
+    pagina.get_by_role("dialog", name="Elige categoría").get_by_role("button", name="Bar", exact=True).click()
     pagina.get_by_role("button", name="Confirmar 3").click()
     expect(pagina.locator(".comercio")).to_have_text("Bizum · Ana Perez")
     expect(pagina.locator(".toast.visible")).to_contain_text("3 movimientos en Bar")
@@ -57,7 +57,7 @@ def test_atajos_de_teclado(pagina):
 
 def test_ajustes_menu_e_ideas(pagina):
     ir_a(pagina, "ajustes")
-    expect(pagina.locator(".menu .fila")).to_have_count(13)
+    expect(pagina.locator(".menu .fila")).to_have_count(14)
     pagina.get_by_role("link", name="Seguridad Sin PIN").click()
     expect(pagina.get_by_role("heading", name="Seguridad")).to_be_visible()
     ir_a(pagina, "inicio")
@@ -78,7 +78,7 @@ def test_biblioteca_renombrar_y_categorizar(pagina):
     pagina.get_by_role("button", name="Editar Cafe Luna").click()
     pagina.get_by_label("Nombre del comercio").fill("Café Luna (oficina)")
     pagina.get_by_role("button", name="Categoría del comercio").click()
-    pagina.get_by_role("dialog").get_by_role("button", name="Bar").click()
+    pagina.get_by_role("dialog").get_by_role("button", name="Bar", exact=True).click()
     pagina.get_by_role("button", name="Guardar").click()
     expect(pagina.locator(".toast.visible")).to_contain_text("3 movimientos actualizados")
     r = pagina.evaluate("""async () => {

@@ -1,6 +1,7 @@
 // B-013 / B-014 / v0.8: revisar por grupos de movimientos iguales; propuesta, alternativas y "Recordar para".
 import * as db from '../db.js';
-import { categorias, confirmarGrupo, preguntarSiempre, categoriasRecientes } from '../clasificador.js';
+import { categorias, confirmarGrupo, preguntarSiempre, categoriasRecientes, enlazarDevolucion } from '../clasificador.js';
+import { sugerirDevolucion } from '../compartidos.js';
 import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria } from '../ui.js';
 
 const MOTIVO = {
@@ -89,6 +90,10 @@ export function agrupar(pendientes) {
     g.sugerencia = [...sug.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
     g.confianza = g.movs.find((m) => m.sugerencia === g.sugerencia)?.confianza || null;
     g.total = g.movs.reduce((s, m) => s + m.importe, 0);
+    // B-088: probabilidad media de cada categoría en el grupo.
+    const pr = new Map();
+    for (const m of g.movs) for (const [c, p] of m.probs || []) pr.set(c, (pr.get(c) || 0) + p / g.movs.length);
+    g.probs = [...pr.entries()].sort((a, b) => b[1] - a[1]);
   }
   // Los grupos más grandes primero: una respuesta categoriza más movimientos.
   return [...grupos.values()].sort((a, b) => b.movs.length - a.movs.length || (b.movs[0].fecha > a.movs[0].fecha ? 1 : -1));
@@ -104,7 +109,7 @@ export async function pintar(raiz, [idUnico] = []) {
   async function cargarCola() {
     if (idUnico) {
       const m = await db.obtener('movimientos', decodeURIComponent(idUnico));
-      return m ? [{ clave: 'u', movs: [m], sugerencia: m.categoria || m.sugerencia, confianza: m.confianza, total: m.importe }] : [];
+      return m ? [{ clave: 'u', movs: [m], sugerencia: m.categoria || m.sugerencia, confianza: m.confianza, total: m.importe, probs: m.probs || [] }] : [];
     }
     return agrupar(todosMovs.filter((m) => !m.categoria));
   }
@@ -155,17 +160,20 @@ export async function pintar(raiz, [idUnico] = []) {
       if (c) { ic.style.background = c.fondo; ic.style.color = c.tinta; }
       poner(titulo, ic, h('span', {}, c ? c.nombre : 'Elige categoría'));
       const conf = elegida && elegida === g.sugerencia ? CONFIANZA[g.confianza] : null;
-      nivel.textContent = conf ? conf[0] : '';
+      nivel.textContent = conf ? conf[0] + (pct.has(elegida) ? ` · ${pct.get(elegida)} %` : '') : (pct.has(elegida) ? `${pct.get(elegida)} %` : '');
       nivel.dataset.tono = conf ? conf[1] : '';
       chips.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === elegida)));
       ok.disabled = !elegida;
     }
-    const alternativas = [...new Set([g.sugerencia, ...[...usos.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]), 'supermercado', 'restaurante', 'bar', 'otros'])]
-      .filter((id) => id && mapa.has(id) && (id === g.sugerencia || mapa.get(id).tipo !== 'traspaso')).slice(0, 6);
+    // B-088: primero las categorías por probabilidad del modelo (con %), luego las más usadas.
+    const pct = new Map((g.probs || []).filter(([, p]) => p >= 0.03).map(([c, p]) => [c, Math.round(p * 100)]));
+    const alternativas = [...new Set([g.sugerencia, ...pct.keys(), ...[...usos.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]), 'supermercado', 'restaurante', 'bar', 'otros'])]
+      .filter((id) => id && mapa.has(id) && (id === g.sugerencia || pct.has(id) || mapa.get(id).tipo !== 'traspaso'))
+      .sort((a, b) => (pct.get(b) ?? -1) - (pct.get(a) ?? -1)).slice(0, 6);
     const chips = alternativas.map((id, i) => h('button', { type: 'button', class: 'chip', 'data-id': id, title: `Tecla ${i + 1}`,
-      onclick: () => { elegida = id; pintarElegida(); } }, mapa.get(id).nombre));
+      onclick: () => { elegida = id; pintarElegida(); } }, mapa.get(id).nombre, pct.has(id) ? h('span', { class: 'pct' }, ` ${pct.get(id)} %`) : null));
     const otra = async () => {
-      const id = await elegirCategoria(visibles, elegida, { titulo: 'Elige categoría', recientes });
+      const id = await elegirCategoria(visibles, elegida, { titulo: 'Elige categoría', recientes, probables: [...pct.entries()] });
       if (id) { elegida = id; pintarElegida(); }
     };
     const selector = h('button', { type: 'button', class: 'chip otra', 'aria-label': 'Otra categoría', onclick: otra }, 'Otra…');
@@ -189,6 +197,20 @@ export async function pintar(raiz, [idUnico] = []) {
       cola.push(cola.shift());
       siguiente();
     }
+    // B-086: un Bizum o transferencia recibida que encaja con un gasto reciente.
+    const tipos = new Map(cats.map((c) => [c.id, c.tipo]));
+    const dev = g.movs.length === 1 ? sugerirDevolucion(m, todosMovs, tipos) : null;
+    const tarjetaDev = dev ? h('section', { class: 'tarjeta sugerencia-dev', id: 'sugerencia-dev' },
+      h('span', {}, `¿Te devuelven parte de ${dev.gasto.nombre}?`),
+      h('span', { class: 'sec' }, `${euros(-dev.gasto.importe)} · ${nombreDia(dev.gasto.fecha)}${dev.personas > 1 ? ` · entre ${dev.personas}` : ''}`),
+      h('div', { class: 'acciones' },
+        h('button', { type: 'button', class: 'boton', onclick: async () => {
+          cola.shift(); hechos++; siguiente();
+          await enlazarDevolucion(m, dev);
+          avisar(`Enlazado con ${dev.gasto.nombre}`);
+          if (!idUnico) await sincronizar();
+        } }, dev.personas > 1 ? `Sí, entre ${dev.personas}` : 'Sí'),
+        h('button', { type: 'button', class: 'boton secundario', onclick: (e) => e.target.closest('section').remove() }, 'No'))) : null;
     const ok = h('button', { type: 'button', class: 'boton', onclick: aceptar }, g.movs.length > 1 ? `Confirmar ${g.movs.length}` : 'Confirmar');
 
     teclas = (e) => {
@@ -213,6 +235,7 @@ export async function pintar(raiz, [idUnico] = []) {
               h('span', { class: 'sec' }, nombreDia(x.fecha)),
               h('span', { class: 'cargo' + (x.importe > 0 ? ' ingreso' : '') }, x.importe < 0 ? euros(-x.importe) : euros(x.importe, { signo: true })))),
             g.movs.length > 6 ? h('span', { class: 'sec' }, `y ${g.movs.length - 6} más`) : null)),
+      tarjetaDev,
       h('div', { class: 'cabecera-cat' }, titulo, nivel),
       h('div', { class: 'chips' }, chips, selector),
       puedeRecordar ? h('label', { class: 'tarjeta fila interruptor-fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Recordar para ${m.nombre}`)), recordar) : null,

@@ -2,6 +2,7 @@
 import * as db from '../db.js';
 import { crearCopia, entregar, marcarCopia, restaurarCopia, esCopia } from '../copia.js';
 import { tienePin, establecerPin, quitarPin, minutosBloqueo } from '../bloqueo.js';
+import { estadoAprendizaje } from '../clasificador.js';
 import { h, info, plural, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos, aplicarTema } from '../ui.js';
 import { VERSION } from '../version.js';
 
@@ -76,7 +77,21 @@ export async function pintar(raiz, [seccionParam] = []) {
   const borrarTxt = h('input', { type: 'text', class: 'campo', placeholder: 'Escribe BORRAR', 'aria-label': 'Confirmar borrado' });
 
   const nIdeas = (await db.todos('ideas')).filter((x) => !x.hecha).length;
+  const NOMBRE_FUENTE = { biblioteca: 'Tu Excel', historial: 'Lo que ya categorizaste', comun: 'Marcas conocidas', modelo: 'Modelo que aprende', parecido: 'Comercios parecidos', pista: 'Palabras clave' };
   const secciones = {
+    aprendizaje: ['Aprendizaje', async () => {
+      const ap = await estadoAprendizaje();
+      const fuentes = Object.entries(ap.fuentes || {}).sort((a, b) => b[1].t - a[1].t);
+      return [
+        h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Asigna sola desde'), h('span', { class: 'sub' }, 'Por debajo, te pregunta')), h('b', { id: 'umbral' }, Math.round(ap.umbral * 100) + ' %')),
+        h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Movimientos aprendidos')), h('b', {}, String(ap.entrenados))),
+        ap.evaluacion ? h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Acierto del modelo'), h('span', { class: 'sub' }, `En tus ${ap.evaluacion.n} últimos confirmados`)), h('b', { id: 'acierto-modelo' }, Math.round(ap.evaluacion.acierto * 100) + ' %'))
+          : h('p', { class: 'sec' }, 'El acierto se mide a partir de 30 movimientos confirmados.'),
+        fuentes.length ? h('div', { class: 'dia' }, 'Acierto por fuente') : null,
+        fuentes.map(([f, x]) => h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, NOMBRE_FUENTE[f] || f), h('span', { class: 'sub' }, `${x.a} de ${x.t}`)), h('b', {}, Math.round((x.a / Math.max(1, x.t)) * 100) + ' %'))),
+        h('p', { class: 'pie izq' }, 'Se ajusta solo: las fuentes que fallan pesan menos y el umbral busca acertar el 95 %.'),
+      ];
+    }],
     copia: ['Copia de seguridad', () => [
       h('p', { class: ultimaCopia ? 'sec' : 'aviso' }, ultimaCopia ? `Última copia: ${nombreDia(ultimaCopia)}` : 'Aún no has hecho ninguna copia',
         info('Se cifra con tu contraseña. Guárdala en Archivos o iCloud; sin la contraseña no se puede abrir. Te lo recordamos cada 7 días y tras importar.')),
@@ -107,7 +122,7 @@ export async function pintar(raiz, [seccionParam] = []) {
   // Una sección concreta: #/ajustes/<sección>
   if (secciones[seccionParam]) {
     const [titulo, cuerpo] = secciones[seccionParam];
-    return poner(raiz, h('a', { class: 'enlace', href: '#/ajustes' }, '‹ Ajustes'), h('h1', {}, titulo), h('div', { class: 'tarjeta ajustes' }, cuerpo()));
+    return poner(raiz, h('a', { class: 'enlace', href: '#/ajustes' }, '‹ Ajustes'), h('h1', {}, titulo), h('div', { class: 'tarjeta ajustes' }, await cuerpo()));
   }
 
   // Menú
@@ -126,6 +141,7 @@ export async function pintar(raiz, [seccionParam] = []) {
     h('div', { class: 'lista menu' },
       op('#/biblioteca', 'M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5 1z', '#6B3FA0', 'Biblioteca de comercios'),
       op('#/categorias', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#0A66D8', 'Categorías'),
+      op('#/ajustes/aprendizaje', 'M3.5 17 9.5 11l4 4 7-7.5M15 7.5h5.5V13', '#1B7A36', 'Aprendizaje', 'Cómo acierta la categorización'),
       op('#/reglas', 'M5 7h14M5 12h10M5 17h6', '#0B7A7A', 'Reglas aprendidas', `${reglas.filter((r) => r.origen === 'usuario').length} tuyas · ${reglas.filter((r) => r.origen === 'excel').length} de tu Excel`),
       op('#/recurrentes', 'M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', '#C2570C', 'Cargos fijos y avisos'),
       op('#/rutina', 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14', '#0A66D8', 'Rutina de importación')),

@@ -5,6 +5,7 @@
 
 import { normalizarComercio } from './comercios.js';
 import { BIBLIOTECA_COMUN, buscar } from './biblioteca.js';
+import { predecir } from './modelo.js';
 
 // Palabras en el nombre del comercio (pagos con tarjeta): solo sugieren (confianza baja).
 const PISTAS_COMERCIO = [
@@ -87,35 +88,81 @@ export function categorizar(m, ctx) {
     return r('traspaso', 'alta', 'traspaso');
   }
 
+  // Fuentes con evidencia: cada una aporta una distribución y una confianza; se combinan con pesos que se
+  // ajustan solos con lo que confirmas (B-089). Las pistas débiles solo cuentan si no hay nada mejor.
+  const fuentes = [];
   if (!com.persona) {
     const personal = buscar(com.clave, ctx.excel || ctx.reglas.filter((x) => x.origen === 'excel'));
-    if (personal && personal.clave === com.clave) return r(personal.categoria, 'alta', 'biblioteca');
-
+    if (personal) fuentes.push(['biblioteca', [[personal.categoria, 1]], personal.clave === com.clave ? 0.97 : personal.clave.length >= 5 ? 0.86 : 0.6]);
     const h = ctx.historial.get(com.clave);
     if (h) {
-      const total = [...h.values()].reduce((a, b) => a + b, 0);
-      const [cat, n] = [...h.entries()].sort((a, b) => b[1] - a[1])[0];
-      if (n === total) return r(cat, 'alta', 'historial');
-      return r(cat, n / total >= 0.6 ? 'media' : 'baja', 'historial');
+      const total = [...h.values()].reduce((x, y) => x + y, 0);
+      const dist = [...h.entries()].map(([c, n]) => [c, n / total]);
+      fuentes.push(['historial', dist, total >= 2 ? 0.95 : 0.88]);
     }
-    const comun = buscar(com.clave, BIBLIOTECA_COMUN);
-    if (comun) return r(comun.categoria, comun.clave === com.clave || comun.clave.length >= 5 ? 'alta' : 'media', 'comun');
-    if (personal) return r(personal.categoria, 'media', 'biblioteca');
-
+    // La biblioteca común (genérica) solo cuenta si no hay historial tuyo y no contradice tu biblioteca.
+    let comun = h ? null : buscar(com.clave, BIBLIOTECA_COMUN);
+    if (comun && personal && comun.categoria !== personal.categoria) comun = null;
+    if (comun) fuentes.push(['comun', [[comun.categoria, 1]], comun.clave === com.clave || comun.clave.length >= 5 ? 0.93 : 0.7]);
+  }
+  if (ctx.modelo && ctx.modelo.n >= 30) {
+    const dist = predecir(ctx.modelo, { ...m, comercio: com.clave });
+    if (dist.length) fuentes.push(['modelo', dist.slice(0, 6), 0.75]);
+  }
+  if (!fuentes.length && !com.persona) {
     // Parecido: primera palabra (4+ letras) igual a la de un comercio ya confirmado.
     const p = com.clave.split(' ')[0];
     if (p.length >= 4) {
       for (const [clave, cats] of ctx.historial) {
-        if (clave.split(' ')[0] === p) return r([...cats.entries()].sort((a, b) => b[1] - a[1])[0][0], 'baja', 'parecido');
+        if (clave.split(' ')[0] === p) { fuentes.push(['parecido', [[[...cats.entries()].sort((x, y) => y[1] - x[1])[0][0], 1]], 0.35]); break; }
       }
     }
   }
+  if (!fuentes.length) {
+    let pista = null;
+    if (!com.persona) for (const [re, cat] of PISTAS_COMERCIO) if (re.test(com.clave)) { pista = cat; break; }
+    const texto = (com.nota || '') + ' ' + String(m.descripcion || '').toUpperCase();
+    if (!pista) for (const [re, cat] of PISTAS) if (re.test(texto)) { pista = cat; break; }
+    if (pista) fuentes.push(['pista', [[pista, 1]], 0.4]);
+    else if (com.clave === 'BIZUM RECIBIDO') fuentes.push(['pista', [[ 'reembolsos', 1]], 0.3]);
+  }
+  if (!fuentes.length) return { ...r(null, null, 'ninguno'), probs: [], fuentes: {} };
+  return combinar(fuentes, ctx, r);
+}
 
-  if (!com.persona) for (const [re, cat] of PISTAS_COMERCIO) if (re.test(com.clave)) return r(cat, 'baja', 'pista');
-  const texto = (com.nota || '') + ' ' + String(m.descripcion || '').toUpperCase();
-  for (const [re, cat] of PISTAS) if (re.test(texto)) return r(cat, 'baja', 'pista');
-  if (com.clave === 'BIZUM RECIBIDO') return r('reembolsos', 'baja', 'pista');
-  return r(null, null, 'ninguno');
+// Peso de cada fuente según su acierto con lo que has confirmado (media con un previo de 85 %).
+export function factorFuente(stats, fuente) {
+  const s = stats?.[fuente];
+  if (!s) return 1;
+  const acierto = (s.a + 8.5) / (s.t + 10);
+  return Math.min(1.12, Math.max(0.4, acierto / 0.85));
+}
+
+function combinar(fuentes, ctx, r) {
+  // Mezcla de opiniones: cada fuente pesa según su confianza (ajustada por lo que ha acertado) y la
+  // probabilidad de que todas fallen es el producto de sus fallos. Así dos fuentes que coinciden refuerzan
+  // la propuesta y dos que discrepan la dejan en duda.
+  const puntos = new Map();
+  const aporte = new Map(); // fuente que más aporta a cada categoría
+  let fallan = 1;
+  let peso = 0;
+  for (const [nombre, dist, conf] of fuentes) {
+    const c = Math.min(0.99, conf * factorFuente(ctx.aprendizaje?.fuentes, nombre));
+    for (const [cat, p] of dist) {
+      const v = c * p;
+      puntos.set(cat, (puntos.get(cat) || 0) + v);
+      if (!aporte.has(cat) || aporte.get(cat)[1] < v) aporte.set(cat, [nombre, v]);
+    }
+    peso += c;
+    fallan *= 1 - c;
+  }
+  const conocido = 1 - fallan;
+  const probs = [...puntos.entries()].map(([c, v]) => [c, (v / peso) * conocido]).sort((a, b) => b[1] - a[1]);
+  const [cat, p] = probs[0];
+  const umbral = ctx.aprendizaje?.umbral ?? 0.85;
+  const confianza = p >= umbral ? 'alta' : p >= 0.5 ? 'media' : 'baja';
+  return { ...r(cat, confianza, aporte.get(cat)[0]), prob: Math.round(p * 1000) / 1000, probs: probs.slice(0, 6).map(([c, v]) => [c, Math.round(v * 1000) / 1000]),
+    fuentes: Object.fromEntries(fuentes.map(([n, d]) => [n, [...d].sort((x, y) => y[1] - x[1])[0][0]])) };
 }
 
 export function historialDe(movimientos) {
@@ -131,7 +178,8 @@ export function historialDe(movimientos) {
 
 // Aplica el resultado a un movimiento. Solo la confianza alta asigna categoría.
 export function aplicar(m, res) {
-  const out = { ...m, comercio: res.comercio, nombre: res.nombre, confianza: res.confianza, motivo: res.motivo };
+  const out = { ...m, comercio: res.comercio, nombre: res.nombre, confianza: res.confianza, motivo: res.motivo,
+    prob: res.prob ?? null, probs: res.probs || [], fuentes: res.fuentes || {} };
   if (res.confianza === 'alta') { out.categoria = res.categoria; out.sugerencia = null; }
   else { out.categoria = null; out.sugerencia = res.categoria; }
   return out;

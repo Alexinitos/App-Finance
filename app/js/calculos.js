@@ -1,9 +1,14 @@
+import { miParte } from './compartidos.js';
+
 // Cálculos del mes: gasto por categoría, ingresos y ahorro.
 // Reglas: los ingresos en una categoría de gasto la reducen (reembolsos, Bizum de amigos);
 // ahorro e inversiones se cuentan aparte; los traspasos no cuentan; un movimiento dividido cuenta por partes.
 
 export function partesDe(m) {
-  return m.partes?.length ? m.partes : [{ categoria: m.categoria, importe: m.importe }];
+  if (m.partes?.length) return m.partes;
+  // B-085: de un gasto compartido solo cuenta tu parte.
+  if (m.compartido && m.importe < 0) return [{ categoria: m.categoria, importe: -miParte(m) }];
+  return [{ categoria: m.categoria, importe: m.importe }];
 }
 
 export function diasDelMes(mes) {
@@ -17,8 +22,12 @@ export function totales(movs, tipos, desde, hasta) {
   const ahorro = new Map();
   let ingresos = 0;
   let pendienteGasto = 0;
+  // Las devoluciones de un gasto compartido no cuentan: ese gasto ya solo suma tu parte.
+  const compartidos = new Set();
+  for (const m of movs) if (m.compartido) compartidos.add(m.id);
   for (const m of movs) {
     if (m.fecha < desde || m.fecha > hasta) continue;
+    if (m.importe > 0 && m.reembolsa && compartidos.has(m.reembolsa)) continue;
     for (const p of partesDe(m)) {
       const tipo = p.categoria ? tipos.get(p.categoria) : null;
       if (tipo === 'traspaso') continue;
