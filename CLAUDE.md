@@ -49,7 +49,6 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 ## Preguntas abiertas
 - Importador de Trade Republic: falta un fichero de ejemplo (CSV o PDF).
 - Natixis: qué producto es y qué fichero permite descargar.
-- El aviso «Workers Builds» de GitHub sale en rojo aunque la publicación funciona: falta ver su registro.
 - Medir el acierto de la categorización (B-016) cuando estén revisados agosto a octubre.
 
 ## Especificación y diseño
