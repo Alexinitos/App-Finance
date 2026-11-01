@@ -1,6 +1,7 @@
 // B-008: lista por días, búsqueda y filtros.
 import * as db from '../db.js';
 import { categorias, categoriasRecientes } from '../clasificador.js';
+import { NOMBRES_BANCO } from '../bancos.js';
 import { h, poner, refrescar, icono, ICONOS, nombreDia, filaMovimiento, sinAcentosUI, mapaCategorias, euros, elegirCategoria, avisar, plural } from '../ui.js';
 
 const FILTROS = [
@@ -16,6 +17,8 @@ export async function pintar(raiz) {
   const cats = mapaCategorias(listaCats);
   let filtro = 'todos';
   let filtroCat = null;
+  let filtroBanco = null;
+  const bancos = [...new Set(todos.map((m) => m.banco).filter(Boolean))];
   let limite = 200;
   // B-063: modo selección para acciones en lote.
   let seleccion = null;
@@ -25,20 +28,25 @@ export async function pintar(raiz) {
   const contenedor = h('div', { class: 'grupos' });
 
   const botones = FILTROS.map(([id, nombre]) => h('button', {
-    type: 'button', 'aria-pressed': String(id === filtro),
+    type: 'button', class: 'pildora', 'aria-pressed': String(id === filtro),
     onclick: () => { filtro = id; botones.forEach((b, i) => b.setAttribute('aria-pressed', String(FILTROS[i][0] === id))); render(); },
   }, nombre));
+  // B-093: filtro por cuenta, solo si hay más de un banco.
+  const botonesBanco = bancos.length > 1 ? bancos.map((b) => h('button', {
+    type: 'button', class: 'pildora', 'aria-pressed': 'false',
+    onclick: (e) => { filtroBanco = filtroBanco === b ? null : b; botonesBanco.forEach((x, i) => x.setAttribute('aria-pressed', String(bancos[i] === filtroBanco))); limite = 200; render(); },
+  }, NOMBRES_BANCO[b] || b)) : [];
 
-  const entrada = h('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar movimientos',
+  const entrada = h('input', { type: 'search', placeholder: 'Buscar comercio, nota o importe', 'aria-label': 'Buscar movimientos',
     oninput: (e) => { texto = sinAcentosUI(e.target.value); clearTimeout(espera); espera = setTimeout(render, 120); } });
   let espera = null;
 
   function render() {
     const pasa = FILTROS.find((f) => f[0] === filtro)[2];
     const etq = texto.startsWith('#') ? texto.slice(1).trim() : null;
-    const lista = todos.filter((m) => pasa(m) && (!filtroCat || m.categoria === filtroCat || m.partes?.some((p) => p.categoria === filtroCat)) && (!texto || (etq !== null
+    const lista = todos.filter((m) => pasa(m) && (!filtroBanco || m.banco === filtroBanco) && (!filtroCat || m.categoria === filtroCat || m.partes?.some((p) => p.categoria === filtroCat)) && (!texto || (etq !== null
       ? (m.etiquetas || []).some((t) => t.startsWith(etq))
-      : sinAcentosUI(`${m.nombre ?? ''} ${m.descripcion} ${m.concepto} ${m.nota ?? ''} ${cats.get(m.categoria)?.nombre ?? ''} ${(m.etiquetas || []).map((t) => '#' + t).join(' ')}`).includes(texto))));
+      : sinAcentosUI(`${m.nombre ?? ''} ${(Math.abs(m.importe) / 100).toFixed(2).replace('.', ',')} ${m.descripcion} ${m.concepto} ${m.nota ?? ''} ${cats.get(m.categoria)?.nombre ?? ''} ${(m.etiquetas || []).map((t) => '#' + t).join(' ')}`).includes(texto))));
     poner(contenedor);
     if (etq && lista.length) {
       const neto = lista.reduce((s, m) => s + m.importe, 0);
@@ -80,7 +88,7 @@ export async function pintar(raiz) {
     }
   }
 
-  const botonCat = h('button', { type: 'button', class: 'chip', 'aria-label': 'Filtrar por categoría', onclick: async () => {
+  const botonCat = h('button', { type: 'button', class: 'pildora con-icono', 'aria-label': 'Filtrar por categoría', onclick: async () => {
     const id = await elegirCategoria(listaCats, filtroCat, { titulo: 'Filtrar por categoría', permitirTodas: true, recientes: await categoriasRecientes() });
     if (id === undefined) return;
     filtroCat = id;
@@ -137,8 +145,8 @@ export async function pintar(raiz) {
       h('a', { class: 'boton-icono relleno', href: '#/importar', 'aria-label': 'Importar extracto' }, icono('M12 5.5v13M5.5 12h13')))),
     pendientes ? h('a', { class: 'franja', href: '#/revisar' }, h('b', {}, pendientes), h('span', {}, 'Por revisar'), h('span', { class: 'accion' }, 'Revisar')) : null,
     h('label', { class: 'buscar' }, icono(ICONOS.buscar), entrada),
-    h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Filtro' }, botones),
-    h('div', { class: 'filtro-cat' }, botonCat),
+    h('div', { class: 'pildoras', role: 'group', 'aria-label': 'Filtro' }, botones),
+    h('div', { class: 'pildoras', role: 'group', 'aria-label': 'Cuenta y categoría' }, botonCat, botonesBanco),
     contenedor,
     barraLote,
   );

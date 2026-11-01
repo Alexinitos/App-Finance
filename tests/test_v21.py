@@ -84,11 +84,11 @@ def test_revisar_muestra_porcentajes(pagina):
       await (await import('/js/clasificador.js')).recategorizarPendientes();
     }""")
     ir_a(pagina, "revisar")
-    expect(pagina.locator(".chips .chip .pct").first).to_contain_text("%")
-    pct = [int(t.strip(" %")) for t in pagina.locator(".chips .chip .pct").all_inner_texts()]
+    expect(pagina.locator(".opciones-cat .op-barra .pct").first).to_contain_text("%")
+    pct = [int(t.strip(" %")) for t in pagina.locator(".opciones-cat .op-barra .pct").all_inner_texts()]
     assert len(pct) >= 2 and pct == sorted(pct, reverse=True)
     # El modelo aporta Restaurante (lo aprendió de «Taberna El Puerto») aunque el comercio sea nuevo.
-    assert "restaurante" in pagina.locator(".chips .chip:has(.pct)").evaluate_all("bs => bs.map(b => b.dataset.id)")
+    assert "restaurante" in pagina.locator(".opciones-cat .op-barra:has(.pct)").evaluate_all("bs => bs.map(b => b.dataset.id)")
 
 
 def test_gasto_compartido_cuenta_solo_tu_parte(pagina):

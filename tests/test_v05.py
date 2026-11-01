@@ -133,8 +133,8 @@ def test_cargos_fijos_en_pantalla_e_inicio(pagina):
     expect(pagina.locator(".fila.fijo")).to_have_count(1)
     expect(pagina.locator(".fila.fijo .imp")).to_have_text("7,95 €")
     ir(pagina, "inicio")
-    expect(pagina.get_by_role("heading", name="Próximos cargos")).to_be_visible()
-    expect(pagina.locator(".proximos")).to_contain_text("Vodafone Servicios")
+    expect(pagina.locator(".avisos")).to_contain_text("Próximos cargos")
+    expect(pagina.locator(".avisos")).to_contain_text("Vodafone Servicios")
 
 
 def test_prevision(pagina):

@@ -71,7 +71,7 @@ def test_presupuesto_avisos_y_edicion(pagina):
     preparar(pagina)
     ir(pagina, "presupuesto")
     fila = pagina.locator('.fila.pres[data-cat="restaurante"]')
-    expect(fila.locator(".aviso-pct")).to_have_text("90 %")
+    expect(fila.locator(".aviso-pct")).to_have_text("95 %")
     expect(pagina.locator("#por-gastar")).to_have_text("275 €")  # 400 − 95 − 30
     # Editar el presupuesto de restaurantes a 80 € → pasado.
     fila.get_by_role("button", name="Presupuesto de Restaurantes").click()
@@ -124,12 +124,13 @@ def test_inicio_anillos_y_rutina(pagina):
     preparar(pagina)
     ir(pagina, "inicio")
     expect(pagina.locator("#disponible")).to_have_text("275 €")
-    expect(pagina.locator(".anillo-semana")).to_have_count(2)
-    # Sin importaciones: toca traer el extracto.
-    expect(pagina.get_by_text("Toca traer tu extracto")).to_be_visible()
-    pagina.get_by_role("link", name="Cada viernes").click()
+    expect(pagina.locator(".anillo-cat")).to_have_count(2)
+    # Sin importaciones: toca importar; el acceso dice cada cuánto (se cambia en la rutina).
+    expect(pagina.locator("#acceso-importar")).to_contain_text("Toca importar")
+    expect(pagina.locator("#acceso-importar")).to_contain_text("cada viernes")
+    ir(pagina, "rutina")
     pagina.get_by_role("button", name="2 semanas").click()
     pagina.get_by_role("button", name="lunes").click()
     ir(pagina, "inicio")
-    expect(pagina.get_by_role("link", name="Quincenal, lunes")).to_be_visible()
+    expect(pagina.locator("#acceso-importar")).to_contain_text("cada 2 semanas, lunes")
     assert not pagina.errores
