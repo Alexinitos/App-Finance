@@ -1,7 +1,7 @@
 // B-008: lista por días, búsqueda y filtros.
 import * as db from '../db.js';
-import { categorias } from '../clasificador.js';
-import { h, poner, icono, ICONOS, nombreDia, filaMovimiento, sinAcentosUI, mapaCategorias, euros, elegirCategoria } from '../ui.js';
+import { categorias, categoriasRecientes } from '../clasificador.js';
+import { h, poner, refrescar, icono, ICONOS, nombreDia, filaMovimiento, sinAcentosUI, mapaCategorias, euros, elegirCategoria, avisar, plural } from '../ui.js';
 
 const FILTROS = [
   ['todos', 'Todos', () => true],
@@ -17,6 +17,10 @@ export async function pintar(raiz) {
   let filtro = 'todos';
   let filtroCat = null;
   let limite = 200;
+  // B-063: modo selección para acciones en lote.
+  let seleccion = null;
+  let visiblesIds = [];
+  const barraLote = h('div', { class: 'barra-lote', hidden: true });
   let texto = '';
   const contenedor = h('div', { class: 'grupos' });
 
@@ -34,7 +38,7 @@ export async function pintar(raiz) {
     const etq = texto.startsWith('#') ? texto.slice(1).trim() : null;
     const lista = todos.filter((m) => pasa(m) && (!filtroCat || m.categoria === filtroCat || m.partes?.some((p) => p.categoria === filtroCat)) && (!texto || (etq !== null
       ? (m.etiquetas || []).some((t) => t.startsWith(etq))
-      : sinAcentosUI(`${m.nombre ?? ''} ${m.descripcion} ${m.concepto} ${cats.get(m.categoria)?.nombre ?? ''} ${(m.etiquetas || []).map((t) => '#' + t).join(' ')}`).includes(texto))));
+      : sinAcentosUI(`${m.nombre ?? ''} ${m.descripcion} ${m.concepto} ${m.nota ?? ''} ${cats.get(m.categoria)?.nombre ?? ''} ${(m.etiquetas || []).map((t) => '#' + t).join(' ')}`).includes(texto))));
     poner(contenedor);
     if (etq && lista.length) {
       const neto = lista.reduce((s, m) => s + m.importe, 0);
@@ -49,6 +53,8 @@ export async function pintar(raiz) {
     let bloque = null;
     let totalDia = null;
     const visibles = lista.slice(0, limite);
+    visiblesIds = visibles.map((m) => m.id);
+    pintarLote();
     for (const m of visibles) {
       if (m.fecha !== dia) {
         dia = m.fecha;
@@ -57,7 +63,13 @@ export async function pintar(raiz) {
         totalDia.dataset.gasto = '0';
         contenedor.append(h('div', { class: 'dia-cab' }, h('span', { class: 'dia' }, nombreDia(dia)), totalDia), bloque);
       }
-      bloque.append(filaMovimiento(m, cats));
+      if (seleccion) {
+        const fila = filaMovimiento(m, cats, { enlace: false });
+        const marcado = seleccion.has(m.id);
+        fila.prepend(h('span', { class: 'marca-sel' + (marcado ? ' si' : ''), 'aria-hidden': 'true' }, marcado ? icono('m5 12.5 4.5 4.5L19 7.5') : null));
+        bloque.append(h('button', { type: 'button', class: 'sel-fila', 'aria-pressed': String(marcado), 'aria-label': `Seleccionar ${m.nombre || m.descripcion}`,
+          onclick: () => { if (seleccion.has(m.id)) seleccion.delete(m.id); else seleccion.add(m.id); render(); } }, fila));
+      } else bloque.append(filaMovimiento(m, cats));
       if (m.importe < 0) {
         totalDia.dataset.gasto = String(Number(totalDia.dataset.gasto) - m.importe);
         totalDia.textContent = euros(Number(totalDia.dataset.gasto));
@@ -69,7 +81,7 @@ export async function pintar(raiz) {
   }
 
   const botonCat = h('button', { type: 'button', class: 'chip', 'aria-label': 'Filtrar por categoría', onclick: async () => {
-    const id = await elegirCategoria(listaCats, filtroCat, { titulo: 'Filtrar por categoría', permitirTodas: true });
+    const id = await elegirCategoria(listaCats, filtroCat, { titulo: 'Filtrar por categoría', permitirTodas: true, recientes: await categoriasRecientes() });
     if (id === undefined) return;
     filtroCat = id;
     limite = 200;
@@ -83,15 +95,52 @@ export async function pintar(raiz) {
   }
   pintarBotonCat();
 
+  const botonSel = h('button', { type: 'button', class: 'enlace', onclick: () => {
+    seleccion = seleccion ? null : new Set();
+    botonSel.textContent = seleccion ? 'Cancelar' : 'Seleccionar';
+    render();
+  } }, 'Seleccionar');
+
+  function pintarLote() {
+    barraLote.hidden = !seleccion;
+    if (!seleccion) return;
+    const n = seleccion.size;
+    const aplicar = async (cambio, texto) => {
+      const elegidos = todos.filter((m) => seleccion.has(m.id));
+      const previos = elegidos.map((m) => ({ ...m }));
+      const nuevos = elegidos.map((m) => ({ ...m, ...cambio(m) }));
+      await db.guardar('movimientos', ...nuevos);
+      seleccion = null;
+      avisar(`${plural(nuevos.length, 'movimiento')} ${texto}`, { accion: 'Deshacer', alPulsar: async () => { await db.guardar('movimientos', ...previos); refrescar(); } });
+      refrescar();
+    };
+    const etiqueta = h('input', { type: 'text', class: 'campo corto', placeholder: 'Etiqueta', 'aria-label': 'Etiqueta para los seleccionados' });
+    poner(barraLote,
+      h('span', { class: 'cuenta-sel' }, n ? `${n} seleccionados` : 'Toca para elegir'),
+      h('button', { type: 'button', class: 'enlace', onclick: () => { visiblesIds.forEach((id) => seleccion.add(id)); render(); } }, 'Todos'),
+      h('div', { class: 'acciones-lote' },
+        h('button', { type: 'button', class: 'boton', disabled: !n, onclick: async () => {
+          const id = await elegirCategoria(listaCats, null, { titulo: 'Categoría para todos', recientes: await categoriasRecientes() });
+          if (id) aplicar(() => ({ categoria: id, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario', partes: null }), `en ${cats.get(id).nombre}`);
+        } }, 'Categoría'),
+        etiqueta,
+        h('button', { type: 'button', class: 'boton sec-boton', disabled: !n, onclick: () => {
+          const t = etiqueta.value.trim().toLowerCase().replace(/^#/, '').replace(/\s+/g, '-');
+          if (t) aplicar((m) => ({ etiquetas: [...new Set([...(m.etiquetas || []), t])] }), `con #${t}`);
+        } }, 'Etiquetar')));
+  }
+
   const pendientes = todos.filter((m) => !m.categoria).length;
   poner(raiz,
     h('div', { class: 'cabecera' }, h('h1', {}, 'Movimientos'),
-      h('a', { class: 'boton-icono relleno', href: '#/importar', 'aria-label': 'Importar extracto' }, icono('M12 5.5v13M5.5 12h13'))),
+      h('div', { class: 'acciones' }, botonSel,
+      h('a', { class: 'boton-icono relleno', href: '#/importar', 'aria-label': 'Importar extracto' }, icono('M12 5.5v13M5.5 12h13')))),
     pendientes ? h('a', { class: 'franja', href: '#/revisar' }, h('b', {}, pendientes), h('span', {}, 'Por revisar'), h('span', { class: 'accion' }, 'Revisar')) : null,
     h('label', { class: 'buscar' }, icono(ICONOS.buscar), entrada),
     h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Filtro' }, botones),
     h('div', { class: 'filtro-cat' }, botonCat),
     contenedor,
+    barraLote,
   );
   render();
 }

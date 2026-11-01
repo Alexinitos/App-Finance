@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
 import { detectar, inusuales } from '../recurrentes.js';
-import { h, poner, refrescar, icono, euros, nombreDia, hoyISO, mapaCategorias } from '../ui.js';
+import { h, info, plural, poner, refrescar, icono, euros, nombreDia, hoyISO, mapaCategorias } from '../ui.js';
 
 const PERIODO = { semanal: 'cada semana', mensual: 'cada mes', bimestral: 'cada 2 meses', trimestral: 'cada 3 meses', anual: 'cada año' };
 
@@ -45,7 +45,7 @@ export async function pintar(raiz) {
 
   poner(raiz,
     h('a', { class: 'enlace', href: '#/ajustes' }, '‹ Ajustes'),
-    h('h1', {}, 'Cargos fijos'),
+    h('h1', {}, 'Cargos fijos', info('Se detectan solos a partir de 2 o 3 repeticiones con importe y fecha parecidos.')),
     avisos.length ? [h('div', { class: 'dia' }, 'Avisos'), h('div', { class: 'lista' }, avisos.map((a) => {
       const [t, sub] = textoAviso(a);
       const ic = h('span', { class: 'icono' }, icono('M12 8v5M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z'));
@@ -55,7 +55,7 @@ export async function pintar(raiz) {
     }))] : null,
     candidatos.length ? [h('div', { class: 'dia' }, '¿Son cargos fijos?'), h('div', { class: 'lista' }, candidatos.map((r) =>
       h('div', { class: 'fila candidato', 'data-id': r.id }, icoCat(mapa.get(r.categoria)),
-        h('span', { class: 'txt' }, h('span', { class: 'nom' }, r.nombre), h('span', { class: 'sub' }, `${euros(Math.abs(r.importe))} ${PERIODO[r.periodo]} · ${r.n} veces`)),
+        h('span', { class: 'txt' }, h('span', { class: 'nom' }, r.nombre), h('span', { class: 'sub' }, `${euros(Math.abs(r.importe))} ${PERIODO[r.periodo]} · ${plural(r.n, 'vez', 'veces')}`)),
         h('button', { type: 'button', class: 'enlace', onclick: decidir(r, 'descartado') }, 'No'),
         h('button', { type: 'button', class: 'enlace fuerte', 'aria-label': `Sí, ${r.nombre} es fijo`, onclick: decidir(r, 'aprobado') }, 'Sí'))))] : null,
     h('div', { class: 'dia' }, 'Cargos fijos'),
@@ -65,6 +65,5 @@ export async function pintar(raiz) {
         h('span', { class: 'imp' + (r.importe > 0 ? ' ingreso' : '') }, r.importe < 0 ? euros(-r.importe) : euros(r.importe, { signo: true })),
         h('button', { type: 'button', class: 'enlace', 'aria-label': `Quitar ${r.nombre}`, onclick: decidir(r, 'descartado') }, '×'))))
       : h('p', { class: 'vacio' }, candidatos.length ? 'Confirma arriba los que sean fijos' : 'Aún no hay suficientes meses para detectarlos'),
-    h('p', { class: 'pie' }, 'Se detectan solos a partir de 2 o 3 repeticiones con importe y fecha parecidos.'),
   );
 }

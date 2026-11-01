@@ -99,3 +99,63 @@ export function topComercios(movs, desde, hasta, n = 5) {
     porVisitas: [...lista].sort((a, b) => b.veces - a.veces || b.total - a.total).slice(0, n),
   };
 }
+
+// B-081: resumen semanal (lunes a domingo). No inventa nada: si la semana no tiene movimientos, vacia = true.
+const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+export function resumenSemana(movs, tipos, lunes, presupuestoMensual = 0) {
+  const domingo = sumarDias(lunes, 6);
+  const t = totales(movs, tipos, lunes, domingo);
+  const vacia = !movs.some((m) => m.fecha >= lunes && m.fecha <= domingo);
+  const dias = Array.from({ length: 7 }, (_, i) => {
+    const f = sumarDias(lunes, i);
+    return { fecha: f, valor: totales(movs, tipos, f, f).gastos, conDatos: true, mes: f.slice(0, 7) };
+  });
+  // Semanas anteriores con datos (hasta 8) para la media.
+  const previas = [];
+  for (let i = 1; i <= 8; i++) {
+    const l = sumarDias(lunes, -7 * i);
+    const d = sumarDias(l, 6);
+    if (movs.some((m) => m.fecha >= l && m.fecha <= d)) previas.push(totales(movs, tipos, l, d));
+  }
+  const media = previas.length ? Math.round(previas.reduce((s, x) => s + x.gastos, 0) / previas.length) : null;
+  // Categoría que más sube frente a su media semanal.
+  let sube = null;
+  if (previas.length) {
+    for (const [id, v] of t.gasto) {
+      const m = previas.reduce((s, x) => s + (x.gasto.get(id) || 0), 0) / previas.length;
+      const dif = v - m;
+      if (dif > 1000 && (!sube || dif > sube.dif)) sube = { id, valor: v, media: Math.round(m), dif: Math.round(dif) };
+    }
+  }
+  // Top comercios de la semana.
+  const top = topComercios(movs, lunes, domingo, 3).porImporte;
+  // Días dentro del presupuesto diario (presupuesto mensual / días del mes).
+  let diasDentro = null;
+  if (presupuestoMensual > 0) {
+    diasDentro = dias.filter((d) => d.valor <= presupuestoMensual / diasDelMes(d.mes)).length;
+  }
+  return { lunes, domingo, vacia, total: t.gastos, ingresos: t.ingresos, media, pct: media ? Math.round(((t.gastos - media) / media) * 100) : null, dias, sube, top, diasDentro };
+}
+
+// Racha: semanas seguidas (hasta la indicada) con el gasto dentro del presupuesto semanal.
+export function rachaSemanas(movs, tipos, lunes, presupuestoMensual) {
+  if (!presupuestoMensual) return 0;
+  const semanal = (presupuestoMensual * 12) / 52;
+  let n = 0;
+  for (let i = 0; i < 52; i++) {
+    const l = sumarDias(lunes, -7 * i);
+    const d = sumarDias(l, 6);
+    if (!movs.some((m) => m.fecha >= l && m.fecha <= d)) break;
+    if (totales(movs, tipos, l, d).gastos > semanal) break;
+    n++;
+  }
+  return n;
+}
+
+// Lunes de la última semana terminada (si hoy es domingo, la semana en curso).
+export function ultimoLunes(hoy) {
+  const d = new Date(hoy + 'T12:00:00Z');
+  const dow = (d.getUTCDay() + 6) % 7; // 0 lunes … 6 domingo
+  return sumarDias(hoy, dow === 6 ? -6 : -dow - 7);
+}

@@ -53,7 +53,10 @@ export function detectarTitular(movimientos) {
 
 // contexto: { reglas: [{clave, categoria, origen}], historial: Map(clave → Map(cat → n)), titular }
 export function categorizar(m, ctx) {
-  const com = normalizarComercio(m.descripcion, m.concepto);
+  const com0 = normalizarComercio(m.descripcion, m.concepto);
+  // B-065: comercios unidos por el usuario (variantes del mismo sitio).
+  const destino = ctx.unir?.get(com0.clave);
+  const com = destino ? { ...com0, clave: destino, nombre: ctx.alias?.get(destino) || com0.nombre } : com0;
   const nombre = ctx.alias?.get(com.clave) || com.nombre;
   const r = (categoria, confianza, motivo) => ({ comercio: com.clave, nombre, categoria, confianza, motivo });
   const CON = String(m.concepto || '').toUpperCase();

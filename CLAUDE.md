@@ -1,21 +1,54 @@
 # App de presupuesto personal (Finanzas)
 
-Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio importando extractos del banco. Se usa en ordenador, iPhone y Android.
+Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio importando extractos del banco. Se usa en ordenador, iPhone y Android. Publicada en https://app-finance.alexinitos.workers.dev (Cloudflare Workers, rama `main`).
 
-## Reglas de diseño
-- Local-first: los datos viven en IndexedDB del dispositivo. Sin servidor ni red (CSP `connect-src 'none'`).
-- Sin librerías externas salvo decisión explícita (por ejemplo pdf.js para el PDF de Trade Republic).
-- Dinero en céntimos enteros; fechas AAAA-MM-DD.
-- Capa de datos intercambiable (hoy IndexedDB).
-- Interfaz minimalista tipo iOS, poco texto, en español.
-- Copias: fichero cifrado exportable; el usuario lo pasa entre dispositivos a mano.
+## Reglas no negociables
+1. Todo en español: interfaz, código, commits y documentos.
+2. Nunca perder datos: cada cambio de estructura con migración y prueba; borrar deja lápida; acciones grandes con Deshacer.
+3. Local-first: los datos viven en IndexedDB del dispositivo. Cero red (CSP `connect-src 'self'` en `_headers` y en el HTML).
+4. Sin librerías ni paso de compilación, salvo decisión explícita anotada abajo.
+5. Dinero en céntimos enteros; fechas AAAA-MM-DD.
+6. Nunca subir extractos reales, IBAN ni datos personales (el `.gitignore` bloquea xlsx, csv y pdf salvo `docs/backlog.xlsx`). Las pruebas usan datos inventados; las de datos reales solo en local (`EXTRACTO_IBERCAJA`, `EXCEL_FINANZAS`).
+7. Interfaz minimalista tipo iOS, poco texto: explicaciones tras ⓘ; botones de 44 px; campos de 16 px.
+8. No inventar datos: si no hay datos (semana vacía, sin meses previos), se dice.
+
+## Arquitectura
+- `app/` es lo único publicado. `index.html` + `estilos.css` + módulos ES en `app/js/`; cada pantalla en `app/js/pantallas/` y se carga al entrar en ella.
+- Datos: `db.js` (IndexedDB, esquema 4, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
+- Importación: `xlsx.js` + `zip.js` (sin librerías) → perfiles de banco en `perfiles/` → `saldos.js` → `importar.js`.
+- Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas) con `biblioteca.js` (marcas comunes) y la biblioteca personal del Excel; `clasificador.js` conecta con la base de datos.
+- Cálculos puros: `calculos.js`, `analisis.js`, `recurrentes.js`, `patrimonio.js`, `ia.js`.
+- `sw.js`: caché por versión (`finanzas-vX.Y.Z`) con todos los ficheros; aviso de versión nueva en la app.
 
 ## Método
-- Una rama por versión (`vX.Y-nombre`). Al terminar la versión (pruebas en verde y lista de cierre), Claude fusiona la rama en `main` y la sube: Cloudflare publica `main` automáticamente. Decisión del usuario, 31-10-2026.
-- Tickets B-nnn en el backlog (docs/). Cambios pequeños, un ticket por commit.
-- Pruebas con Python + Playwright (`pytest -q`). Lista de cierre antes de fusionar: pruebas verdes, restauración de copia probada, versión y caché del service worker subidas.
-- Despliegue: Cloudflare Workers con recursos estáticos desde `app/` (`wrangler.jsonc`).
-- Nunca subir extractos reales, IBAN ni datos personales (el `.gitignore` bloquea xlsx, csv y pdf).
+- Una rama por versión (`vX.Y-nombre`). Al terminar (pruebas en verde y lista de cierre), Claude fusiona en `main` y sube: Cloudflare publica solo.
+- Backlog en `docs/backlog.xlsx` (tickets B-nnn, hojas Backlog, Versiones, Ideas, Leyenda). Plan por versión en `docs/plan_vX.md`; revisiones en `docs/revision.md`.
+- Un ticket por commit siempre que se pueda.
+- Pruebas: `pytest -q` (Python + Playwright, con las cabeceras reales de `_headers`). `pytest -m lento` incluye el presupuesto de rendimiento.
+
+## Lista de cierre
+- Pruebas en verde, incluida la copia de ida y vuelta, la importación de una copia antigua y la fusión entre dos dispositivos.
+- Rendimiento con 3 años simulados y CPU×4: arranque ≤ 400 ms, pantalla pesada ≤ 500 ms.
+- Barrido de pantallas a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Funciona sin conexión con el service worker y las cabeceras reales.
+- `VERSION` y nombre de caché subidos; lista de ficheros de `sw.js` al día; backlog y `docs/revision.md` actualizados.
+- Tras subir a `main`, comprobar que `origin/main` es el commit nuevo y que la web sirve la versión.
+
+## Registro de decisiones
+- 31-10-2026 · IndexedDB y Cloudflare Workers (usuario).
+- 31-10-2026 · Datos por dispositivo con copia cifrada manual; sincronización automática más adelante (usuario).
+- 31-10-2026 · Al terminar cada versión Claude sube a `main` y se publica sola (usuario).
+- 31-10-2026 · Bloqueo con PIN (pantalla de privacidad, no cifra la base de datos) (usuario).
+- 31-10-2026 · Pestaña Análisis en el centro de la barra, en lugar del botón + (usuario).
+- 01-11-2026 · Sin zoom, como una app (usuario). Se acepta la pérdida de esa ayuda de accesibilidad; el tamaño de texto del sistema sigue funcionando.
+- 01-11-2026 · Versiones grandes: v2.0 con 20 tickets, entera aunque se alargue (usuario).
+- 01-11-2026 · Lecciones de Fitness no adoptadas: «+» flotante y quitar colores por categoría.
+
+## Preguntas abiertas
+- Importador de Trade Republic: falta un fichero de ejemplo (CSV o PDF).
+- Natixis: qué producto es y qué fichero permite descargar.
+- El aviso «Workers Builds» de GitHub sale en rojo aunque la publicación funciona: falta ver su registro.
+- Medir el acierto de la categorización (B-016) cuando estén revisados agosto a octubre.
 
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".

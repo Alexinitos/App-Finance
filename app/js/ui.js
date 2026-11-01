@@ -76,7 +76,7 @@ export function filaMovimiento(m, cats = new Map(), { enlace = true } = {}) {
   const ic = h('span', { class: 'icono' }, icono(cat.icono));
   ic.style.background = cat.fondo;
   ic.style.color = cat.tinta;
-  const sub = h('span', { class: 'sub' + (pendiente ? ' pendiente' : '') }, pendiente ? (m.sugerencia && cats.get(m.sugerencia) ? `¿${cats.get(m.sugerencia).nombre}?` : 'Por revisar') : cat.nombre);
+  const sub = h('span', { class: 'sub' + (pendiente ? ' pendiente' : '') }, (pendiente ? (m.sugerencia && cats.get(m.sugerencia) ? `¿${cats.get(m.sugerencia).nombre}?` : 'Por revisar') : cat.nombre) + (m.nota ? ` · ${m.nota}` : ''));
   return h(enlace ? 'a' : 'div', { class: 'fila', href: enlace ? (pendiente ? `#/revisar/${m.id}` : `#/movimiento/${m.id}`) : null },
     ic,
     h('div', { class: 'txt' }, h('span', { class: 'nom' }, m.nombre || nombreMovimiento(m)), sub),
@@ -181,7 +181,7 @@ export function avisar(texto, { accion, alPulsar, duracion = 4500 } = {}) {
 }
 
 // Hoja inferior para elegir categoría: rejilla con iconos, agrupada y con búsqueda. Resuelve con el id o null.
-export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', permitirTodas = false } = {}) {
+export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', permitirTodas = false, recientes = [] } = {}) {
   return new Promise((resolver) => {
     const visibles = cats.filter((c) => !c.oculta);
     const buscar = h('input', { type: 'search', class: 'campo', placeholder: 'Buscar categoría', 'aria-label': 'Buscar categoría' });
@@ -189,7 +189,7 @@ export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', pe
     const fondo = h('div', { class: 'fondo-hoja', onclick: (e) => { if (e.target === fondo) cerrar(undefined); } });
     const hoja = h('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo },
       h('div', { class: 'asa' }),
-      h('div', { class: 'cab' }, h('h2', {}, titulo), h('button', { type: 'button', class: 'enlace', onclick: () => cerrar(undefined) }, 'Cancelar')),
+      h('div', { class: 'cab' }, h('h2', { tabindex: '-1' }, titulo), h('button', { type: 'button', class: 'enlace', onclick: () => cerrar(undefined) }, 'Cancelar')),
       h('div', { class: 'busca' }, buscar), cuerpo);
     fondo.append(hoja);
     function opcion(c) {
@@ -201,22 +201,76 @@ export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', pe
       const q = sinAcentosUI(buscar.value.trim());
       const lista = visibles.filter((c) => !q || sinAcentosUI(c.nombre + ' ' + c.grupo).includes(q));
       const grupos = [...new Set(lista.map((c) => c.grupo))];
+      const rec = q ? [] : recientes.map((id) => visibles.find((c) => c.id === id)).filter(Boolean);
       poner(cuerpo,
         permitirTodas && !q ? h('button', { type: 'button', class: 'chip', onclick: () => cerrar(null) }, 'Todas las categorías') : null,
+        rec.length ? [h('div', { class: 'dia' }, 'Recientes'), h('div', { class: 'rejilla recientes' }, rec.map(opcion))] : null,
         grupos.map((g) => [h('div', { class: 'dia' }, g), h('div', { class: 'rejilla' }, lista.filter((c) => c.grupo === g).map(opcion))]),
         lista.length ? null : h('p', { class: 'vacio' }, 'Sin resultados'));
     }
     buscar.addEventListener('input', pintarOpciones);
+    const previo = document.activeElement;
     const teclas = (e) => { if (e.key === 'Escape') cerrar(undefined); };
     document.addEventListener('keydown', teclas);
     function cerrar(valor) {
       document.removeEventListener('keydown', teclas);
       fondo.classList.remove('visible');
       setTimeout(() => fondo.remove(), 200);
+      previo?.focus?.(); // el foco vuelve a donde estaba
       resolver(valor);
     }
     pintarOpciones();
     document.body.append(fondo);
-    requestAnimationFrame(() => fondo.classList.add('visible'));
+    requestAnimationFrame(() => { fondo.classList.add('visible'); hoja.querySelector('.cab h2').focus?.(); });
   });
 }
+
+// B-075: plurales correctos. plural(1, 'movimiento') → "1 movimiento"; plural(3, 'vez', 'veces').
+export function plural(n, uno, varios = uno + 's') {
+  return `${n} ${n === 1 ? uno : varios}`;
+}
+
+// B-075: explicación tras un botón ⓘ en lugar de texto fijo.
+export function info(texto) {
+  const caja = h('p', { class: 'info-texto', hidden: true }, texto);
+  const boton = h('button', { type: 'button', class: 'info', 'aria-label': 'Más información', 'aria-expanded': 'false',
+    onclick: () => { caja.hidden = !caja.hidden; boton.setAttribute('aria-expanded', String(!caja.hidden)); } }, 'i');
+  return h('span', { class: 'info-caja' }, boton, caja);
+}
+
+// Solo se pone el foco en un campo si hay ratón/teclado (en el móvil abriría el teclado sin pedirlo).
+export function enfocarSiTeclado(el) {
+  if (matchMedia('(pointer: fine)').matches) el?.focus?.();
+}
+
+// Gráfica de barras (meses o etiquetas propias); destaca la última.
+const MES_CORTO = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+function svgEl(tag, attrs) {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+
+// Barras por mes. valores: [{mes, valor, conDatos}]; destaca el último.
+export function barras(puntos, { formato = eurosRedondo, color = '#0A66D8', etiqueta, etiquetas } = {}) {
+  const W = 320, H = 130, base = 110;
+  const max = Math.max(1, ...puntos.map((p) => Math.abs(p.valor ?? 0)));
+  const ancho = W / puntos.length;
+  const s = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'barras', role: 'img', 'aria-label': etiqueta || puntos.map((p) => `${p.mes}: ${p.conDatos ? formato(p.valor) : 'sin datos'}`).join(', ') });
+  puntos.forEach((p, i) => {
+    const alto = p.conDatos ? Math.max(2, (Math.abs(p.valor) / max) * 90) : 0;
+    const x = i * ancho + ancho * 0.2;
+    if (p.conDatos) {
+      const r = svgEl('rect', { x: x.toFixed(1), y: (base - alto).toFixed(1), width: (ancho * 0.6).toFixed(1), height: alto.toFixed(1), rx: 3,
+        fill: i === puntos.length - 1 ? color : '#C9DBF5', 'fill-opacity': p.valor < 0 ? 0.5 : 1 });
+      const t = svgEl('title', {}); t.textContent = `${etiquetas ? etiquetas[i] : MESES_LARGOS[Number(p.mes.slice(5)) - 1]}: ${formato(p.valor)}`; r.append(t);
+      s.append(r);
+    } else s.append(svgEl('rect', { x: x.toFixed(1), y: base - 2, width: (ancho * 0.6).toFixed(1), height: 2, fill: '#E5E5EA' }));
+    const lab = svgEl('text', { x: (x + ancho * 0.3).toFixed(1), y: H - 4, 'text-anchor': 'middle', class: 'eje' });
+    lab.textContent = etiquetas ? etiquetas[i] : MES_CORTO[Number(p.mes.slice(5)) - 1];
+    s.append(lab);
+  });
+  return s;
+}
+

@@ -1,7 +1,8 @@
 // Capa de datos. Interfaz pequeña e independiente del motor (hoy IndexedDB).
 
 const NOMBRE = 'finanzas';
-const VERSION_BD = 3;
+const VERSION_BD = 4;
+export const ESQUEMA = VERSION_BD; // número de esquema de las copias
 export const ALMACENES = {
   cuentas: { keyPath: 'id' },
   movimientos: { keyPath: 'id', indices: { fecha: 'fecha', lote: 'lote', categoria: 'categoria' } },
@@ -17,6 +18,8 @@ export const ALMACENES = {
   // v0.8
   ideas: { keyPath: 'id' },
   comercios: { keyPath: 'id' },
+  // v2.0: lápidas de lo borrado, para fusionar copias sin resucitar datos
+  lapidas: { keyPath: 'id' },
 };
 
 let conexion = null;
@@ -43,7 +46,12 @@ function prom(pet) {
 }
 
 function fin(tx) {
-  return new Promise((ok, mal) => { tx.oncomplete = () => ok(); tx.onerror = () => mal(tx.error); tx.onabort = () => mal(tx.error); });
+  const almacenes = [...tx.objectStoreNames];
+  return new Promise((ok, mal) => {
+    tx.oncomplete = () => { invalidar(...almacenes); ok(); };
+    tx.onerror = () => { invalidar(...almacenes); mal(tx.error); };
+    tx.onabort = () => { invalidar(...almacenes); mal(tx.error); };
+  });
 }
 
 export async function obtener(almacen, id) {
@@ -51,10 +59,22 @@ export async function obtener(almacen, id) {
   return prom(bd.transaction(almacen).objectStore(almacen).get(id));
 }
 
+// Caché en memoria de las lecturas completas: varias pantallas leen los mismos movimientos al pintar.
+// Se invalida en cada escritura del almacén. Se devuelve una copia del array (los objetos se comparten).
+const cache = new Map();
+const invalidar = (...almacenes) => { for (const a of almacenes) cache.delete(a); };
+
 export async function todos(almacen, indice, valor) {
-  const bd = await abrir();
-  const al = bd.transaction(almacen).objectStore(almacen);
-  return prom(indice ? al.index(indice).getAll(valor) : al.getAll());
+  if (indice) {
+    const bd = await abrir();
+    return prom(bd.transaction(almacen).objectStore(almacen).index(indice).getAll(valor));
+  }
+  if (!cache.has(almacen)) {
+    const p = abrir().then((bd) => prom(bd.transaction(almacen).objectStore(almacen).getAll()));
+    cache.set(almacen, p);
+    p.catch(() => cache.delete(almacen));
+  }
+  return (await cache.get(almacen)).slice();
 }
 
 export async function contar(almacen) {
@@ -62,40 +82,51 @@ export async function contar(almacen) {
   return prom(bd.transaction(almacen).objectStore(almacen).count());
 }
 
+// Cada registro guardado lleva la fecha de su último cambio (para fusionar copias).
+const sello = (r) => ({ ...r, actualizado: Date.now() });
+const lapida = (almacen, clave) => ({ id: `${almacen}|${clave}`, almacen, clave, fecha: Date.now() });
+
 export async function guardar(almacen, ...registros) {
+  invalidar(almacen);
   const bd = await abrir();
   const tx = bd.transaction(almacen, 'readwrite');
-  for (const r of registros) tx.objectStore(almacen).put(r);
+  for (const r of registros) tx.objectStore(almacen).put(almacen === 'lapidas' ? r : sello(r));
   return fin(tx);
 }
 
 export async function borrar(almacen, id) {
+  invalidar(almacen, 'lapidas');
   const bd = await abrir();
-  const tx = bd.transaction(almacen, 'readwrite');
+  const tx = bd.transaction([almacen, 'lapidas'], 'readwrite');
   tx.objectStore(almacen).delete(id);
+  tx.objectStore('lapidas').put(lapida(almacen, id));
   return fin(tx);
 }
 
 // Importación atómica: el lote y sus movimientos se guardan juntos o nada.
 export async function guardarLote(lote, movimientos) {
+  invalidar('lotes', 'movimientos');
   const bd = await abrir();
   const tx = bd.transaction(['lotes', 'movimientos'], 'readwrite');
-  tx.objectStore('lotes').put(lote);
-  for (const m of movimientos) tx.objectStore('movimientos').put({ ...m, lote: lote.id });
+  tx.objectStore('lotes').put(sello(lote));
+  for (const m of movimientos) tx.objectStore('movimientos').put(sello({ ...m, lote: lote.id }));
   return fin(tx);
 }
 
-// Deshacer un lote: borra sus movimientos y el propio lote.
+// Deshacer un lote: borra sus movimientos y el propio lote (dejando lápidas).
 export async function deshacerLote(idLote) {
+  invalidar('lotes', 'movimientos', 'lapidas');
   const bd = await abrir();
   const ids = await prom(bd.transaction('movimientos').objectStore('movimientos').index('lote').getAllKeys(idLote));
-  const tx = bd.transaction(['lotes', 'movimientos'], 'readwrite');
-  for (const id of ids) tx.objectStore('movimientos').delete(id);
+  const tx = bd.transaction(['lotes', 'movimientos', 'lapidas'], 'readwrite');
+  for (const id of ids) { tx.objectStore('movimientos').delete(id); tx.objectStore('lapidas').put(lapida('movimientos', id)); }
   tx.objectStore('lotes').delete(idLote);
+  tx.objectStore('lapidas').put(lapida('lotes', idLote));
   return fin(tx);
 }
 
 export async function vaciar(almacen) {
+  invalidar(almacen);
   const bd = await abrir();
   const tx = bd.transaction(almacen, 'readwrite');
   tx.objectStore(almacen).clear();
@@ -109,24 +140,51 @@ export async function volcar() {
   return datos;
 }
 
-// Restaura una copia. modo 'reemplazar' vacía antes; 'fusionar' solo añade lo que falta.
+// Restaura una copia.
+// 'reemplazar': vacía y carga la copia.
+// 'fusionar': por cada registro gana el cambio más reciente; una lápida solo borra lo que es anterior a ella.
 export async function restaurar(datos, modo) {
+  invalidar(...Object.keys(ALMACENES));
   const bd = await abrir();
   const nombres = Object.keys(ALMACENES).filter((a) => Array.isArray(datos[a]));
-  const existentes = {};
-  if (modo === 'fusionar') for (const a of nombres) existentes[a] = new Set(await prom(bd.transaction(a).objectStore(a).getAllKeys()));
+  if (!nombres.includes('lapidas')) nombres.push('lapidas');
+  const locales = {};
+  if (modo === 'fusionar') for (const a of nombres) locales[a] = new Map((await prom(bd.transaction(a).objectStore(a).getAll())).map((r) => [r[ALMACENES[a].keyPath], r]));
   const tx = bd.transaction(nombres, 'readwrite');
   let n = 0;
+  if (modo === 'reemplazar') {
+    for (const a of nombres) {
+      const al = tx.objectStore(a);
+      al.clear();
+      for (const r of datos[a] || []) { al.put(r); n++; }
+    }
+    await fin(tx);
+    return n;
+  }
+  // Lápidas de ambos lados (la más reciente de cada registro).
+  const lapidas = new Map(locales.lapidas);
+  for (const l of datos.lapidas || []) if (!lapidas.has(l.id) || lapidas.get(l.id).fecha < l.fecha) lapidas.set(l.id, l);
   for (const a of nombres) {
+    if (a === 'lapidas') continue;
     const al = tx.objectStore(a);
-    if (modo === 'reemplazar') al.clear();
     const clave = ALMACENES[a].keyPath;
-    for (const r of datos[a]) {
-      if (modo === 'fusionar' && existentes[a].has(r[clave])) continue;
+    for (const r of datos[a] || []) {
+      const id = r[clave];
+      const lap = lapidas.get(`${a}|${id}`);
+      if (lap && (r.actualizado || 0) <= lap.fecha) continue; // borrado después de este cambio
+      const local = locales[a].get(id);
+      if (local && (local.actualizado || 0) >= (r.actualizado || 0)) continue; // lo de aquí es igual o más reciente
       al.put(r);
       n++;
     }
+    // Lápidas de la copia que borran registros de aquí más antiguos que ellas.
+    for (const [id, local] of locales[a]) {
+      const lap = lapidas.get(`${a}|${id}`);
+      if (lap && (local.actualizado || 0) < lap.fecha) { al.delete(id); n++; }
+    }
   }
+  const alL = tx.objectStore('lapidas');
+  for (const l of lapidas.values()) alL.put(l);
   await fin(tx);
   return n;
 }

@@ -1,7 +1,7 @@
 // B-019: frecuencia y día de importación, aviso en la app e historial de extractos.
 import * as db from '../db.js';
 import { estadoRutina, PERIODO } from '../calculos.js';
-import { h, refrescar, poner, icono, ICONOS, hoyISO, nombreDia } from '../ui.js';
+import { h, info, plural, refrescar, poner, icono, ICONOS, hoyISO, nombreDia } from '../ui.js';
 
 const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const NOMBRES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -28,13 +28,13 @@ export async function pintar(raiz) {
     ic.style.background = ok ? '#E6F4EA' : '#FFF1E0'; ic.style.color = ok ? '#1B7A36' : '#B45309';
     filas.push(h('div', { class: 'fila' }, ic,
       h('span', { class: 'txt' }, h('span', { class: 'nom' }, i === 0 ? 'Este periodo' : 'Hasta ' + nombreDia(fecha))),
-      h('span', { class: 'sec' }, ok ? `${n} nuevos` : 'Sin importar')));
+      h('span', { class: 'sec' }, ok ? plural(n, 'nuevo') : 'Sin importar')));
     finP = iniP;
   }
 
   poner(raiz,
     h('a', { class: 'enlace', href: '#/inicio' }, '‹ Inicio'),
-    h('h1', {}, 'Importar cada'),
+    h('h1', {}, 'Importar cada', info('El aviso aparece dentro de la app; sin servidor no puede enviar notificaciones.')),
     h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Frecuencia' },
       FRECUENCIAS.map(([id, txt]) => h('button', { type: 'button', 'aria-pressed': String(rutina.frecuencia === id), onclick: () => guardar({ frecuencia: id }) }, txt))),
     h('section', { class: 'tarjeta' },
@@ -42,7 +42,6 @@ export async function pintar(raiz) {
       h('div', { class: 'dias', role: 'group', 'aria-label': 'Día de la semana' },
         DIAS.map((d, i) => h('button', { type: 'button', class: 'dia-btn', 'aria-pressed': String(rutina.dia === i), 'aria-label': NOMBRES[i], onclick: () => guardar({ dia: i }) }, d))),
       h('p', { class: 'sec' }, est.dias === null ? 'Aún no has importado nada.' : est.toca ? 'Toca importar: lo verás en Inicio.' : `Próximo aviso: ${nombreDia(est.proxima)}.`)),
-    h('p', { class: 'pie' }, 'El aviso aparece dentro de la app; sin servidor no puede enviar notificaciones.'),
     h('div', { class: 'dia' }, 'Últimos extractos'),
     h('div', { class: 'lista' }, filas),
   );

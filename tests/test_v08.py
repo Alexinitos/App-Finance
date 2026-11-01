@@ -55,7 +55,7 @@ def test_atajos_de_teclado(pagina):
 
 def test_ajustes_menu_e_ideas(pagina):
     ir_a(pagina, "ajustes")
-    expect(pagina.locator(".menu .fila")).to_have_count(10)
+    expect(pagina.locator(".menu .fila")).to_have_count(13)
     pagina.get_by_role("link", name="Seguridad Sin PIN").click()
     expect(pagina.get_by_role("heading", name="Seguridad")).to_be_visible()
     ir_a(pagina, "inicio")
