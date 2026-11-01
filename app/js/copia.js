@@ -2,6 +2,8 @@
 import * as db from './db.js';
 import { VERSION } from './version.js';
 
+const TAMANO_MAX = 50 * 1024 * 1024;
+
 const ITER = 310000;
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -31,8 +33,11 @@ export function esCopia(texto) {
 }
 
 export async function descifrar(texto, contraseña) {
-  const sobre = JSON.parse(texto);
-  if (sobre.tipo !== 'finanzas-copia' || sobre.v !== 1) throw new Error('No es una copia de esta app');
+  if (texto.length > TAMANO_MAX) throw new Error('El fichero es demasiado grande');
+  let sobre;
+  try { sobre = JSON.parse(texto); } catch { throw new Error('No es una copia de esta app'); }
+  if (sobre?.tipo !== 'finanzas-copia' || sobre.v !== 1 || typeof sobre.datos !== 'string' || typeof sobre.iv !== 'string' || typeof sobre.kdf?.sal !== 'string') throw new Error('No es una copia de esta app');
+  if (!Number.isInteger(sobre.kdf.iter) || sobre.kdf.iter < 100000 || sobre.kdf.iter > 5000000) throw new Error('Copia dañada');
   const k = await clave(contraseña, deB64(sobre.kdf.sal), sobre.kdf.iter);
   try {
     const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(sobre.iv) }, k, deB64(sobre.datos));
@@ -46,13 +51,29 @@ export async function crearCopia(contraseña) {
   const datos = await db.volcar();
   // El PIN no viaja en la copia: cada dispositivo pone el suyo.
   datos.ajustes = datos.ajustes.filter((a) => a.clave !== 'pin');
-  const texto = await cifrar({ app: 'finanzas', version: VERSION, creada: new Date().toISOString(), datos }, contraseña);
+  const texto = await cifrar({ app: 'finanzas', version: VERSION, esquema: db.ESQUEMA, creada: new Date().toISOString(), datos }, contraseña);
   const nombre = `copia-finanzas-${new Date().toISOString().slice(0, 10)}.json`;
   return new File([texto], nombre, { type: 'application/json' });
 }
 
+// Valida el contenido descifrado: esquema conocido y solo almacenes y registros con forma de objeto.
+export function validarCopia(copia) {
+  if (copia?.app !== 'finanzas' || typeof copia.datos !== 'object' || copia.datos === null) throw new Error('No es una copia de esta app');
+  const esquema = copia.esquema ?? 2; // las copias anteriores a la v2.0 no lo llevaban
+  if (esquema > db.ESQUEMA) throw new Error('Esta copia es de una versión más nueva: actualiza la app');
+  const datos = {};
+  for (const [almacen, def] of Object.entries(db.ALMACENES)) {
+    const lista = copia.datos[almacen];
+    if (lista === undefined) continue;
+    if (!Array.isArray(lista)) throw new Error('Copia dañada');
+    datos[almacen] = lista.filter((r) => r && typeof r === 'object' && !Array.isArray(r) && r[def.keyPath] !== undefined)
+      .map((r) => { const { __proto__: _, constructor: __, ...limpio } = r; return limpio; });
+  }
+  return { ...copia, esquema, datos };
+}
+
 export async function restaurarCopia(texto, contraseña, modo) {
-  const copia = await descifrar(texto, contraseña);
+  const copia = validarCopia(await descifrar(texto, contraseña));
   const n = await db.restaurar(copia.datos, modo);
   return { n, creada: copia.creada };
 }
@@ -84,6 +105,6 @@ export async function necesitaCopia(hoy) {
   if (!imp && (await db.contar('movimientos')) === 0) return null;
   if (!ultima) return { dias: null };
   const dias = Math.round((Date.parse(hoy) - Date.parse(ultima)) / 86400000);
-  if (dias >= 14 || (imp && imp > ultima)) return { dias };
+  if (dias >= 7 || (imp && imp > ultima)) return { dias };
   return null;
 }
