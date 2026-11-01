@@ -1,7 +1,7 @@
 // Capa de datos. Interfaz pequeña e independiente del motor (hoy IndexedDB).
 
 const NOMBRE = 'finanzas';
-const VERSION_BD = 4;
+const VERSION_BD = 5;
 export const ESQUEMA = VERSION_BD; // número de esquema de las copias
 export const ALMACENES = {
   cuentas: { keyPath: 'id' },
@@ -20,6 +20,9 @@ export const ALMACENES = {
   comercios: { keyPath: 'id' },
   // v2.0: lápidas de lo borrado, para fusionar copias sin resucitar datos
   lapidas: { keyPath: 'id' },
+  // v2.2 (esquema 5): inversiones (operaciones de compra y venta) y precios guardados de cada activo
+  operaciones: { keyPath: 'id', indices: { isin: 'isin', lote: 'lote' } },
+  precios: { keyPath: 'id' },
 };
 
 let conexion = null;
@@ -104,22 +107,25 @@ export async function borrar(almacen, id) {
 }
 
 // Importación atómica: el lote y sus movimientos se guardan juntos o nada.
-export async function guardarLote(lote, movimientos) {
-  invalidar('lotes', 'movimientos');
+export async function guardarLote(lote, movimientos, operaciones = []) {
+  invalidar('lotes', 'movimientos', 'operaciones');
   const bd = await abrir();
-  const tx = bd.transaction(['lotes', 'movimientos'], 'readwrite');
+  const tx = bd.transaction(['lotes', 'movimientos', 'operaciones'], 'readwrite');
   tx.objectStore('lotes').put(sello(lote));
   for (const m of movimientos) tx.objectStore('movimientos').put(sello({ ...m, lote: lote.id }));
+  for (const o of operaciones) tx.objectStore('operaciones').put(sello({ ...o, lote: lote.id }));
   return fin(tx);
 }
 
 // Deshacer un lote: borra sus movimientos y el propio lote (dejando lápidas).
 export async function deshacerLote(idLote) {
-  invalidar('lotes', 'movimientos', 'lapidas');
+  invalidar('lotes', 'movimientos', 'operaciones', 'lapidas');
   const bd = await abrir();
   const ids = await prom(bd.transaction('movimientos').objectStore('movimientos').index('lote').getAllKeys(idLote));
-  const tx = bd.transaction(['lotes', 'movimientos', 'lapidas'], 'readwrite');
+  const ops = await prom(bd.transaction('operaciones').objectStore('operaciones').index('lote').getAllKeys(idLote));
+  const tx = bd.transaction(['lotes', 'movimientos', 'operaciones', 'lapidas'], 'readwrite');
   for (const id of ids) { tx.objectStore('movimientos').delete(id); tx.objectStore('lapidas').put(lapida('movimientos', id)); }
+  for (const id of ops) { tx.objectStore('operaciones').delete(id); tx.objectStore('lapidas').put(lapida('operaciones', id)); }
   tx.objectStore('lotes').delete(idLote);
   tx.objectStore('lapidas').put(lapida('lotes', idLote));
   return fin(tx);

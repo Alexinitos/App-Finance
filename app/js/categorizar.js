@@ -33,6 +33,25 @@ const PISTAS = [
   [/\b(AHORRO|AHORROS)\b/, 'ahorros'],
 ];
 
+// Códigos de comercio de las tarjetas (ISO 18245), los más habituales.
+const MCC = [
+  [[5411, 5422], 'supermercado'], [[5441, 5451, 5462, 5499, 5921], 'tiendas'],
+  [[5812, 5814], 'restaurante'], [[5813], 'bar'], [[5993], 'tabaco'],
+  [[4111, 4131], 'transporte'], [[4121], 'taxis'], [[4112, 4411, 4511, 4582, 4722], 'viajes-transporte'],
+  [[7011, 7012], 'viajes-alojamiento'], [[5541, 5542, 5983, 7523, 4784, 7542, 7538], 'coche'],
+  [[5611, 5621, 5631, 5641, 5651, 5655, 5661, 5691, 5699, 5948], 'ropa'], [[7230, 7298], 'peluqueria'],
+  [[7941, 7997], 'gimnasio'], [[7832, 7922, 7929, 7991, 7996, 7999], 'entretenimiento'], [[4814], 'telefono'],
+];
+const MCC_MAPA = new Map(MCC.flatMap(([cs, cat]) => cs.map((c) => [c, cat])));
+export function categoriaMcc(mcc) {
+  const n = Number(mcc);
+  if (!n) return null;
+  if (n >= 3000 && n <= 3350) return 'viajes-transporte'; // aerolíneas
+  if (n >= 3351 && n <= 3500) return 'coche';             // alquiler de coches
+  if (n >= 3501 && n <= 3999) return 'viajes-alojamiento'; // hoteles
+  return MCC_MAPA.get(n) || null;
+}
+
 // Titular: nombre que aparece a la vez como beneficiario de transferencias salientes y
 // ordenante de entrantes (transferencias entre cuentas propias). Se compara por las 3 primeras palabras.
 export function detectarTitular(movimientos) {
@@ -79,7 +98,11 @@ export function categorizar(m, ctx) {
   if (CON === 'NOMINA') return r('sueldo', 'alta', 'concepto');
   if (CON.startsWith('IMPUESTO')) return r('impuestos', 'alta', 'concepto');
   if (CON === 'RECIBO TELEFONO') return r('telefono', 'alta', 'concepto');
-  if (CON.startsWith('LIQUIDACION INTERESES')) return r(m.importe > 0 ? 'otros-ingresos' : 'otros', 'alta', 'concepto');
+  if (CON.startsWith('LIQUIDACION INTERESES') || CON === 'INTERESES') return r(m.importe > 0 ? 'otros-ingresos' : 'otros', 'alta', 'concepto');
+  // Trade Republic: compras de fondos y bonificaciones.
+  if (CON === 'COMPRA DE VALORES') return r('inversiones', 'alta', 'concepto');
+  if (CON === 'VENTA DE VALORES') return r('inversiones', 'alta', 'concepto');
+  if (CON === 'SAVEBACK' || CON === 'DIVIDENDO' || CON === 'PEA MARKETING') return r('otros-ingresos', 'alta', 'concepto');
 
   if (com.persona && ctx.titular && com.persona.startsWith(ctx.titular)) {
     // Traspaso a / desde una cuenta propia: no es gasto ni ingreso.
@@ -105,6 +128,9 @@ export function categorizar(m, ctx) {
     if (comun && personal && comun.categoria !== personal.categoria) comun = null;
     if (comun) fuentes.push(['comun', [[comun.categoria, 1]], comun.clave === com.clave || comun.clave.length >= 5 ? 0.93 : 0.7]);
   }
+  // Código de comercio de la tarjeta (MCC), cuando el banco lo da.
+  const porMcc = categoriaMcc(m.mcc);
+  if (porMcc && !com.persona) fuentes.push(['mcc', [[porMcc, 1]], 0.8]);
   if (ctx.modelo && ctx.modelo.n >= 30) {
     const dist = predecir(ctx.modelo, { ...m, comercio: com.clave });
     if (dist.length) fuentes.push(['modelo', dist.slice(0, 6), 0.75]);

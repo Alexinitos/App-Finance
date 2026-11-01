@@ -19,3 +19,5 @@ def test_cache_del_service_worker():
     listados = set(re.findall(r"'((?:js/)[^']+\.js)'", sw))
     reales = {str(p.relative_to(APP)) for p in (APP / "js").rglob("*.js")}
     assert listados == reales, f"Faltan o sobran en sw.js: {listados ^ reales}"
+    for fuente in (APP / "fuentes").glob("*.woff"):
+        assert f"'fuentes/{fuente.name}'" in sw, "La letra tiene que estar en la caché"
