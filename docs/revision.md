@@ -72,3 +72,17 @@ Arreglos hechos en la revisión:
 - Barrido de 27 pantallas (nueva: Ajustes › Aprendizaje) a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
 - Sin conexión: 53 ficheros en caché (`finanzas-v2.1.0`); la app abre con la red cortada.
 - Pendiente: el acierto real del modelo se verá en Ajustes › Aprendizaje cuando haya 30 movimientos confirmados.
+
+# Revisión v2.2.0 (02-11-2026) — rediseño, Trade Republic e inversiones, análisis para decidir
+- 22 tickets. 94 pruebas automáticas en verde (+19 nuevas en `test_v22_datos.py` y `test_v22_uso.py`) y la de rendimiento.
+- Rediseño según el lienzo «Elegido»: claro con los colores de A, oscuro con los de B, letra incluida (28 KB). Inicio, Movimientos, Revisar (con Separar), Presupuesto, Análisis y Patrimonio nuevos.
+- Trade Republic, con tu fichero real (solo en local): 412 movimientos, 101 operaciones en 5 activos, saldo calculado 11.113,96 €. Se asignan solos 227 (55 %) gracias al código de comercio de la tarjeta (MCC), y 131 más llevan propuesta. Reimportar no duplica; deshacer borra también las operaciones.
+- Ibercaja sin cambios: 125 de 261 asignados solos, como en la v2.1.
+- Precios: el Worker de `/api/precios` solo recibe ISIN o símbolos. Probado con una fuente simulada (validación, elección de cotización en euros, histórico); la fuente real se comprueba tras publicar. Sin conexión, la app usa lo guardado o el precio de la última compra, y lo dice.
+- Hallazgo corregido: con transiciones entre pantallas, una versión vieja de la pantalla podía colocarse encima de la nueva (se veía al llegar los precios). Ahora solo se coloca la última.
+- Hallazgo corregido: la batería de acciones en lote de Movimientos se veía vacía (el CSS anulaba `hidden`).
+- Hallazgo corregido: el día 2 del mes la previsión de fin de mes salía disparatada (13.780 €) por extrapolar el alquiler. Ahora la previsión aparece a partir del día 7; antes se muestra lo gastado y tu media.
+- Hallazgo corregido: sin presupuesto, «cuánto puedes gastar al día» usaba ingresos sueltos (intereses). Ahora solo se calcula con nómina o un ingreso fijo.
+- Rendimiento con 10.000 movimientos y CPU×4: arranque 310 ms (≤ 400) · Análisis 150 ms (≤ 500) · Revisar 90 ms.
+- Barrido de 29 pantallas a 320, 390 y 1.280 px, claro y oscuro, también con datos de Trade Republic: sin errores ni desbordes (corregido un desborde de las baldosas de Análisis a 320 px).
+- Sin conexión: 60 ficheros en caché (`finanzas-v2.2.0`), incluida la letra.

@@ -119,7 +119,7 @@ export async function pintar(raiz) {
   const avisos = [
     semanaPasada && !semanaPasada.vacia ? fila('#/semana', 'azul', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', `Tu semana: ${eurosRedondo(semanaPasada.total)}`, semanaPasada.pct === null ? 'Ver resumen' : `${semanaPasada.pct > 0 ? '+' : '−'}${Math.abs(semanaPasada.pct)} % frente a tu media`) : null,
     rec.avisos.length ? fila('#/recurrentes', 'naranja', ICONOS.aviso, plural(rec.avisos.length, 'aviso'), 'Subidas de precio o cargos nuevos') : null,
-    rec.candidatos.length && !rec.aprobados.length ? fila('#/recurrentes', 'azul', 'M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', `${rec.candidatos.length} posibles cargos fijos`, 'Confírmalos para ver los próximos') : null,
+    rec.candidatos.length && !rec.aprobados.length ? fila('#/recurrentes', 'azul', 'M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', plural(rec.candidatos.length, 'posible cargo fijo', 'posibles cargos fijos'), 'Confírmalos para ver los próximos') : null,
     proximos.length ? fila('#/recurrentes', 'gris', 'M4 7h16v12H4zM4 11h16M8 4v3M16 4v3', `Próximos cargos: ${eurosRedondo(-proximos.reduce((s, r) => s + r.importe, 0))}`, proximos.map((r) => `${r.nombre} ${nombreDia(r.proxima)}`).join(' · ')) : null,
     prev ? h('div', { class: 'fila', 'data-tono': 'verde' }, h('span', { class: 'icono' }, icono('M3.5 17 9.5 11l4 4 7-7.5M15 7.5h5.5V13')),
       h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Saldo a fin de mes: ', h('b', { id: 'prevision' }, eurosRedondo(prev.fin))),

@@ -34,8 +34,10 @@ export function gastarAlDia({ movs, tipos, pres = new Map(), recurrentes = [], h
   let modo;
   if (presGasto > 0) { base = presGasto; modo = 'presupuesto'; }
   else {
+    // Solo con un ingreso principal (nómina este mes o un ingreso fijo pendiente): con intereses sueltos no tiene sentido.
+    const principal = movs.some((m) => m.categoria === 'sueldo' && m.fecha.startsWith(mes) && m.importe > 0) || p.ingresos > 0;
     const ingresos = t.ingresos + p.ingresos;
-    if (ingresos <= 0) return null;
+    if (!principal || ingresos <= 0) return null;
     base = ingresos - Math.max(presAhorro, t.ahorrado);
     modo = 'ingresos';
   }

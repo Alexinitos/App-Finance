@@ -533,3 +533,6 @@ html[data-tema=oscuro]{--semana-fondo:#16191E;--semana-texto:#F4F5F7;--semana-an
 #avisos .fila{padding:8px 0;gap:10px}
 #avisos .txt{display:flex;flex-direction:column;min-width:0;flex:1}
 #avisos .nom{white-space:normal}
+.baldosa-insight .cifra{overflow:hidden;text-overflow:ellipsis}
+.fila.comp .txt{overflow:hidden}
+@media (max-width:360px){.baldosa-insight .cifra{font-size:22px;line-height:28px}.baldosa-insight{padding:12px}}

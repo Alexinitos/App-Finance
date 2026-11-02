@@ -14,11 +14,13 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 
 ## Arquitectura
 - `app/` es lo único publicado. `index.html` + `estilos.css` + módulos ES en `app/js/`; cada pantalla en `app/js/pantallas/` y se carga al entrar en ella.
-- Datos: `db.js` (IndexedDB, esquema 4, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
-- Importación: `xlsx.js` + `zip.js` (sin librerías) → perfiles de banco en `perfiles/` → `saldos.js` → `importar.js`.
+- Datos: `db.js` (IndexedDB, esquema 5 con `operaciones` y `precios`, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
+- Importación: `xlsx.js` + `zip.js` y `csv.js` (sin librerías) → perfiles de banco en `perfiles/` (Ibercaja .xlsx, Trade Republic .csv sin saldo: se calcula) → `saldos.js` → `importar.js`. Nombres de banco en `bancos.js`.
 - Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas fijas y luego mezcla de fuentes con probabilidad) con `biblioteca.js` (marcas comunes), la biblioteca personal del Excel y `modelo.js` (bayesiano ingenuo que se reentrena con lo confirmado); `clasificador.js` conecta con la base de datos y guarda el aprendizaje (acierto por fuente y umbral para el 95 %).
 - Gastos compartidos y devoluciones: `compartidos.js` (tu parte, te deben, Bizum recibido ↔ gasto reciente).
-- Cálculos puros: `calculos.js`, `analisis.js`, `recurrentes.js`, `patrimonio.js`, `ia.js`.
+- Cálculos puros: `calculos.js`, `analisis.js`, `decidir.js` (gastar al día, fin de mes, avisos, colchón, ahorro real, mismo mes), `recurrentes.js`, `patrimonio.js`, `inversiones.js` (posiciones, TIR, evolución, proyección), `ia.js`.
+- Precios: `worker/index.js` (Worker de Cloudflare, solo `/api/precios`; fuente pública con caché) y `precios.js` en la app (como mucho 1 vez por hora; sin conexión, lo guardado).
+- Estilo: tokens en `estilos.css` (claro = opción A, oscuro = opción B; colores de categoría como variables `--c-<color>-f/t`); letra Plus Jakarta Sans incluida en `app/fuentes/` (OFL).
 - `sw.js`: caché por versión (`finanzas-vX.Y.Z`) con todos los ficheros; aviso de versión nueva en la app.
 
 ## Método
@@ -49,6 +51,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - 01-11-2026 · Lecciones de Fitness no adoptadas: «+» flotante y quitar colores por categoría.
 
 ## Preguntas abiertas
+- Fuente de precios: comprobar en la web publicada que `/api/precios` responde para los 5 activos (no se pudo probar desde el entorno de desarrollo).
 - Natixis: qué producto es y qué fichero permite descargar.
 - Medir el acierto de la categorización (B-016) cuando estén revisados agosto a octubre.
 
