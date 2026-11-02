@@ -213,7 +213,7 @@ def test_worker_de_precios():
     const muchos = (await w.precios(new URL('https://x/api/precios?ids=' + Array.from({ length: 21 }, (_, i) => 'AB' + String(i).padStart(2, '0') + 'C').join(',')))).status;
     console.log(JSON.stringify({ sim: w.elegirSimbolo(busqueda), r, mal, muchos, btc: pedidas.some((u) => u.includes('BTC-EUR')), soloIds: pedidas.every((u) => !/importe|particip/i.test(u)) }));
     """
-    salida = subprocess.run(["node", "--input-type=module", "-e", guion, str(RAIZ / "worker" / "index.js")], capture_output=True, text=True, timeout=30)
+    salida = subprocess.run(["node", "--input-type=module", "-e", guion, str(RAIZ / "worker" / "precios.js")], capture_output=True, text=True, timeout=30)
     assert salida.returncode == 0, salida.stderr
     r = json.loads(salida.stdout)
     assert r["sim"] == "TEST.DE"
