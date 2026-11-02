@@ -97,7 +97,7 @@ export function poner(el, ...hijos) {
 }
 
 // Anillo de progreso (SVG). fraccion 0..1; contenido: nodo centrado encima.
-export function anillo({ tam = 124, grosor = 12, fraccion = 0, color = '#0A66D8', pista = '#E8F0FC', contenido = null, clase = '' }) {
+export function anillo({ tam = 124, grosor = 12, fraccion = 0, color = 'var(--azul)', pista = 'var(--azul-suave)', contenido = null, clase = '' }) {
   const r = (tam - grosor) / 2;
   const c = 2 * Math.PI * r;
   const s = document.createElementNS(SVG, 'svg');
@@ -108,7 +108,7 @@ export function anillo({ tam = 124, grosor = 12, fraccion = 0, color = '#0A66D8'
   const circulo = (stroke, dash) => {
     const e = document.createElementNS(SVG, 'circle');
     e.setAttribute('cx', tam / 2); e.setAttribute('cy', tam / 2); e.setAttribute('r', r);
-    e.setAttribute('fill', 'none'); e.setAttribute('stroke', stroke); e.setAttribute('stroke-width', grosor);
+    e.setAttribute('fill', 'none'); e.style.stroke = stroke; e.setAttribute('stroke-width', grosor);
     if (dash !== undefined) {
       e.setAttribute('stroke-linecap', 'round');
       e.setAttribute('stroke-dasharray', `${dash} ${c}`);
@@ -127,7 +127,7 @@ export function anillo({ tam = 124, grosor = 12, fraccion = 0, color = '#0A66D8'
 
 // Colores por nivel de aviso del presupuesto.
 export function tonoAviso(nivel) {
-  return nivel >= 100 ? ['#C62828', '#FBE4E4'] : nivel >= 90 ? ['#C2570C', '#FDEEE1'] : ['#0A66D8', '#E8F0FC'];
+  return nivel >= 100 ? ['var(--rojo)', 'var(--rojo-suave)'] : nivel >= 90 ? ['var(--naranja)', 'var(--naranja-suave)'] : ['var(--azul)', 'var(--azul-suave)'];
 }
 
 // "12,5" | "12" → céntimos (entrada del usuario).
@@ -157,7 +157,7 @@ export function aplicarTema(pref = temaActual) {
   if (temaActual === 'auto') raiz.removeAttribute('data-tema'); else raiz.dataset.tema = temaActual;
   const oscuro = temaActual === 'oscuro' || (temaActual === 'auto' && !!consulta?.matches);
   raiz.classList.toggle('oscuro', oscuro);
-  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.setAttribute('content', oscuro ? '#000000' : '#F2F2F7');
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.setAttribute('content', oscuro ? '#0B0D10' : '#F3F5F9');
 }
 consulta?.addEventListener?.('change', () => aplicarTema());
 
@@ -252,12 +252,15 @@ const MES_CORTO = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
 function svgEl(tag, attrs) {
   const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs)) {
+    // Los colores con variables CSS van en style: los atributos SVG no entienden var().
+    if ((k === 'fill' || k === 'stroke') && String(v).startsWith('var(')) e.style[k] = v; else e.setAttribute(k, v);
+  }
   return e;
 }
 
 // Barras por mes. valores: [{mes, valor, conDatos}]; destaca el último.
-export function barras(puntos, { formato = eurosRedondo, color = '#0A66D8', etiqueta, etiquetas } = {}) {
+export function barras(puntos, { formato = eurosRedondo, color = 'var(--azul)', etiqueta, etiquetas } = {}) {
   const W = 320, H = 130, base = 110;
   const max = Math.max(1, ...puntos.map((p) => Math.abs(p.valor ?? 0)));
   const ancho = W / puntos.length;
@@ -267,10 +270,10 @@ export function barras(puntos, { formato = eurosRedondo, color = '#0A66D8', etiq
     const x = i * ancho + ancho * 0.2;
     if (p.conDatos) {
       const r = svgEl('rect', { x: x.toFixed(1), y: (base - alto).toFixed(1), width: (ancho * 0.6).toFixed(1), height: alto.toFixed(1), rx: 3,
-        fill: i === puntos.length - 1 ? color : '#C9DBF5', 'fill-opacity': p.valor < 0 ? 0.5 : 1 });
+        fill: i === puntos.length - 1 ? color : 'var(--barra-suave)', 'fill-opacity': p.valor < 0 ? 0.5 : 1 });
       const t = svgEl('title', {}); t.textContent = `${etiquetas ? etiquetas[i] : MESES_LARGOS[Number(p.mes.slice(5)) - 1]}: ${formato(p.valor)}`; r.append(t);
       s.append(r);
-    } else s.append(svgEl('rect', { x: x.toFixed(1), y: base - 2, width: (ancho * 0.6).toFixed(1), height: 2, fill: '#E5E5EA' }));
+    } else s.append(svgEl('rect', { x: x.toFixed(1), y: base - 2, width: (ancho * 0.6).toFixed(1), height: 2, fill: 'var(--relleno)' }));
     const lab = svgEl('text', { x: (x + ancho * 0.3).toFixed(1), y: H - 4, 'text-anchor': 'middle', class: 'eje' });
     lab.textContent = etiquetas ? etiquetas[i] : MES_CORTO[Number(p.mes.slice(5)) - 1];
     s.append(lab);

@@ -43,6 +43,7 @@ def test_importar_ver_buscar_y_deshacer(pagina, tmp_path):
     pagina.get_by_role("button", name="Cancelar").click()
     pagina.wait_for_selector("text=Deshacer")
     pagina.locator(".zona .fila").get_by_role("button", name="Deshacer").click()
+    expect(pagina.locator(".zona .fila")).to_have_count(0)
     ir_a(pagina, "movimientos")
     pagina.wait_for_selector(".vacio")
     assert pagina.get_by_text("Aún no hay movimientos").is_visible()

@@ -1,8 +1,8 @@
 // B-013 / B-014 / v0.8: revisar por grupos de movimientos iguales; propuesta, alternativas y "Recordar para".
 import * as db from '../db.js';
-import { categorias, confirmarGrupo, preguntarSiempre, categoriasRecientes, enlazarDevolucion } from '../clasificador.js';
+import { categorias, confirmarGrupo, preguntarSiempre, categoriasRecientes, enlazarDevolucion, guardarSeparacion } from '../clasificador.js';
 import { sugerirDevolucion } from '../compartidos.js';
-import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria } from '../ui.js';
+import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria, leerEuros } from '../ui.js';
 
 const MOTIVO = {
   regla: 'Tienes una regla para este comercio', concepto: 'Por el tipo de movimiento del banco', traspaso: 'Transferencia entre tus cuentas',
@@ -152,31 +152,39 @@ export async function pintar(raiz, [idUnico] = []) {
     let elegida = idUnico ? (m.categoria || m.sugerencia || null) : g.sugerencia;
     const puedeRecordar = m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio);
 
-    const titulo = h('h2', { class: 'cat-elegida' });
     const nivel = h('span', { class: 'nivel' });
     function pintarElegida() {
-      const c = mapa.get(elegida);
-      const ic = h('span', { class: 'icono' }, icono(c ? c.icono : 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01'));
-      if (c) { ic.style.background = c.fondo; ic.style.color = c.tinta; }
-      poner(titulo, ic, h('span', {}, c ? c.nombre : 'Elige categoría'));
       const conf = elegida && elegida === g.sugerencia ? CONFIANZA[g.confianza] : null;
-      nivel.textContent = conf ? conf[0] + (pct.has(elegida) ? ` · ${pct.get(elegida)} %` : '') : (pct.has(elegida) ? `${pct.get(elegida)} %` : '');
+      nivel.textContent = conf ? conf[0] : '';
       nivel.dataset.tono = conf ? conf[1] : '';
       chips.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === elegida)));
+      if (elegida && !chips.some((b) => b.dataset.id === elegida)) extra.replaceChildren(barraCat(elegida, -1)); else extra.replaceChildren();
+      ok.textContent = (g.movs.length > 1 ? `Confirmar ${g.movs.length}` : 'Confirmar');
       ok.disabled = !elegida;
     }
-    // B-088: primero las categorías por probabilidad del modelo (con %), luego las más usadas.
+    // B-088 / B-094: categorías por probabilidad, como barras con icono y %; luego las más usadas.
     const pct = new Map((g.probs || []).filter(([, p]) => p >= 0.03).map(([c, p]) => [c, Math.round(p * 100)]));
     const alternativas = [...new Set([g.sugerencia, ...pct.keys(), ...[...usos.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]), 'supermercado', 'restaurante', 'bar', 'otros'])]
       .filter((id) => id && mapa.has(id) && (id === g.sugerencia || pct.has(id) || mapa.get(id).tipo !== 'traspaso'))
-      .sort((a, b) => (pct.get(b) ?? -1) - (pct.get(a) ?? -1)).slice(0, 6);
-    const chips = alternativas.map((id, i) => h('button', { type: 'button', class: 'chip', 'data-id': id, title: `Tecla ${i + 1}`,
-      onclick: () => { elegida = id; pintarElegida(); } }, mapa.get(id).nombre, pct.has(id) ? h('span', { class: 'pct' }, ` ${pct.get(id)} %`) : null));
+      .sort((a, b) => (pct.get(b) ?? -1) - (pct.get(a) ?? -1)).slice(0, 5);
+    function barraCat(id, i) {
+      const c = mapa.get(id);
+      const ic = h('span', { class: 'icono pequeno-m' }, icono(c.icono));
+      ic.style.background = c.fondo; ic.style.color = c.tinta;
+      const relleno = h('span', { class: 'relleno-barra' });
+      relleno.style.width = (pct.get(id) ?? 0) + '%';
+      return h('button', { type: 'button', class: 'op-barra', 'data-id': id, title: i >= 0 ? `Tecla ${i + 1}` : null, 'aria-pressed': String(id === elegida),
+        onclick: () => { elegida = id; pintarElegida(); } },
+        relleno, ic, h('span', { class: 'nom' }, c.nombre), pct.has(id) ? h('span', { class: 'pct' }, `${pct.get(id)} %`) : null);
+    }
+    const chips = alternativas.map(barraCat);
+    const extra = h('div', { class: 'opciones-extra' });
     const otra = async () => {
       const id = await elegirCategoria(visibles, elegida, { titulo: 'Elige categoría', recientes, probables: [...pct.entries()] });
       if (id) { elegida = id; pintarElegida(); }
     };
-    const selector = h('button', { type: 'button', class: 'chip otra', 'aria-label': 'Otra categoría', onclick: otra }, 'Otra…');
+    const selector = h('button', { type: 'button', class: 'pildora', 'aria-label': 'Otra categoría', onclick: otra }, 'Otra…');
+    const botonSeparar = h('button', { type: 'button', class: 'pildora con-icono', onclick: () => separar(g, elegida) }, icono('M6 4v5a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v5M6 20v-4M18 4v4'), 'Separar');
     const recordar = h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: puedeRecordar, 'aria-label': `Recordar para ${m.nombre}` });
 
     // Aceptar: pasa al siguiente al momento y guarda en segundo plano.
@@ -215,7 +223,7 @@ export async function pintar(raiz, [idUnico] = []) {
 
     teclas = (e) => {
       if (e.target.closest('input, textarea, select') || document.querySelector('.fondo-hoja')) return;
-      if (/^[1-6]$/.test(e.key) && chips[Number(e.key) - 1]) { chips[Number(e.key) - 1].click(); e.preventDefault(); }
+      if (/^[1-5]$/.test(e.key) && chips[Number(e.key) - 1]) { chips[Number(e.key) - 1].click(); e.preventDefault(); }
       else if (e.key === 'Enter') { aceptar(); e.preventDefault(); }
       else if ((e.key === 's' || e.key === 'ArrowRight') && !idUnico) { saltar(); e.preventDefault(); }
       else if (e.key === 'o') { otra(); e.preventDefault(); }
@@ -223,24 +231,31 @@ export async function pintar(raiz, [idUnico] = []) {
     document.addEventListener('keydown', teclas);
 
     zona.dataset.clave = g.clave;
+    const sug = mapa.get(g.sugerencia);
+    const icTarjeta = h('span', { class: 'icono grande-cat' }, icono(sug ? sug.icono : 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01'));
+    if (sug) { icTarjeta.style.background = sug.fondo; icTarjeta.style.color = sug.tinta; }
     poner(zona,
-      h('section', { class: 'tarjeta movimiento' },
-        h('span', { class: 'sec' }, g.movs.length > 1 ? `${g.movs.length} movimientos · ${g.movs[g.movs.length - 1].fecha === m.fecha ? nombreDia(m.fecha) : `del ${nombreDia(g.movs[g.movs.length - 1].fecha)} al ${nombreDia(m.fecha)}`}` : nombreDia(m.fecha)),
-        h('h1', { class: 'comercio' }, m.nombre),
-        h('span', { class: 'bruto' }, m.descripcion || m.concepto),
-        // Un movimiento: su importe en grande. Varios: cada cargo con su fecha, sin sumar (problema reportado en la v2.0.0).
-        g.movs.length === 1
-          ? h('span', { class: 'importe' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true }))
-          : h('div', { class: 'cargos' }, g.movs.slice(0, 6).map((x) => h('div', { class: 'linea' },
-              h('span', { class: 'sec' }, nombreDia(x.fecha)),
-              h('span', { class: 'cargo' + (x.importe > 0 ? ' ingreso' : '') }, x.importe < 0 ? euros(-x.importe) : euros(x.importe, { signo: true })))),
-            g.movs.length > 6 ? h('span', { class: 'sec' }, `y ${g.movs.length - 6} más`) : null)),
+      h('div', { class: 'pila' + (cola.length > 1 ? ' con-fondo' : '') },
+        h('section', { class: 'tarjeta movimiento' },
+          h('div', { class: 'cab-mov' }, icTarjeta,
+            h('div', { class: 'txt' },
+              h('span', { class: 'sec' }, g.movs.length > 1 ? `${g.movs.length} cargos · ${g.movs[g.movs.length - 1].fecha === m.fecha ? nombreDia(m.fecha) : `del ${nombreDia(g.movs[g.movs.length - 1].fecha)} al ${nombreDia(m.fecha)}`}` : nombreDia(m.fecha)),
+              h('h1', { class: 'comercio' }, m.nombre))),
+          h('span', { class: 'bruto' }, m.descripcion || m.concepto),
+          // Un movimiento: su importe en grande. Varios: cada cargo con su fecha, sin sumar (problema reportado en la v2.0.0).
+          g.movs.length === 1
+            ? h('span', { class: 'importe' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true }))
+            : h('div', { class: 'cargos' }, g.movs.slice(0, 6).map((x) => h('div', { class: 'linea' },
+                h('span', { class: 'sec' }, nombreDia(x.fecha)),
+                h('span', { class: 'cargo' + (x.importe > 0 ? ' ingreso' : '') }, x.importe < 0 ? euros(-x.importe) : euros(x.importe, { signo: true })))),
+              g.movs.length > 6 ? h('span', { class: 'sec' }, `y ${g.movs.length - 6} más`) : null))),
       tarjetaDev,
-      h('div', { class: 'cabecera-cat' }, titulo, nivel),
-      h('div', { class: 'chips' }, chips, selector),
+      h('div', { class: 'cabecera-cat' }, h('span', { class: 'pregunta' }, '¿Qué categoría es?', nivel), h('div', { class: 'pildoras' }, botonSeparar, selector)),
+      h('div', { class: 'opciones-cat' }, chips, extra),
       puedeRecordar ? h('label', { class: 'tarjeta fila interruptor-fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Recordar para ${m.nombre}`)), recordar) : null,
-      ok,
-      idUnico ? null : h('button', { type: 'button', class: 'enlace', onclick: saltar }, 'Saltar'),
+      h('div', { class: 'botones-revisar' },
+        idUnico ? null : h('button', { type: 'button', class: 'boton secundario', onclick: saltar }, 'Saltar'),
+        ok),
       detalles(m, todosMovs, mapa, g.movs),
       puedeRecordar ? h('button', { type: 'button', class: 'enlace', onclick: async () => {
         if (!elegida) return;
@@ -249,10 +264,77 @@ export async function pintar(raiz, [idUnico] = []) {
         for (const x of g.movs) await preguntarSiempre(x, cat);
         if (!idUnico) await sincronizar();
       } }, 'Preguntar siempre por este comercio') : null,
-      matchMedia('(min-width: 1024px)').matches ? h('p', { class: 'pie' }, 'Teclas: 1–6 categoría · O otra · Intro confirmar · S saltar') : null,
+      matchMedia('(min-width: 1024px)').matches ? h('p', { class: 'pie' }, 'Teclas: 1–5 categoría · O otra · Intro confirmar · S saltar') : null,
     );
     pintarElegida();
     if (!idUnico) deslizable(zona.querySelector('.movimiento'), { derecha: aceptar, izquierda: saltar, puedeDerecha: () => !!elegida });
+  }
+
+  // B-095: separar. En un grupo, cada cargo con su categoría; en un cargo, partes con importe.
+  function separar(g, base) {
+    if (teclas) document.removeEventListener('keydown', teclas);
+    let modo = g.movs.length > 1 ? 'cargo' : 'partes';
+    const porCargo = new Map(g.movs.map((x) => [x.id, base || null]));
+    let cargoPartes = g.movs[0];
+    let partes = [{ categoria: base || null, importe: Math.abs(cargoPartes.importe) }, { categoria: null, importe: 0 }];
+    const botonCat = (id, alElegir, etiqueta) => {
+      const c = mapa.get(id);
+      const ic = h('span', { class: 'icono pequeno-m' }, icono(c ? c.icono : 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01'));
+      if (c) { ic.style.background = c.fondo; ic.style.color = c.tinta; }
+      return h('button', { type: 'button', class: 'pildora-cat', 'aria-label': etiqueta, onclick: async () => {
+        const nueva = await elegirCategoria(visibles, id, { titulo: 'Elige categoría', recientes, probables: [...((g.probs || []).filter(([, p]) => p >= 0.03).map(([k, p]) => [k, Math.round(p * 100)]))] });
+        if (nueva) { alElegir(nueva); pintarSep(); }
+      } }, ic, h('span', {}, c ? c.nombre : 'Elegir'));
+    };
+    function pintarSep() {
+      const tabs = g.movs.length > 1 ? h('div', { class: 'segmentos', role: 'tablist', 'aria-label': 'Cómo separar' },
+        [['cargo', 'Cada cargo'], ['partes', 'Un cargo en partes']].map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(modo === k), 'aria-pressed': String(modo === k), onclick: () => { modo = k; pintarSep(); } }, t))) : null;
+      let cuerpo, valido, guardar;
+      if (modo === 'cargo') {
+        cuerpo = h('div', { class: 'lista' }, g.movs.map((x, i) => h('div', { class: 'fila' },
+          h('span', { class: 'txt' }, h('span', { class: 'nom' }, euros(Math.abs(x.importe))), h('span', { class: 'sub' }, nombreDia(x.fecha))),
+          botonCat(porCargo.get(x.id), (c) => porCargo.set(x.id, c), `Categoría del cargo ${i + 1}`))));
+        valido = [...porCargo.values()].every(Boolean);
+        guardar = () => g.movs.map((x) => ({ m: x, categoria: porCargo.get(x.id) }));
+      } else {
+        const total = Math.abs(cargoPartes.importe);
+        const suma = partes.reduce((s, p) => s + p.importe, 0);
+        const resto = total - suma;
+        cuerpo = h('div', { class: 'tarjeta partes-sep' },
+          g.movs.length > 1 ? h('div', { class: 'pildoras' }, g.movs.map((x) => h('button', { type: 'button', class: 'pildora', 'aria-pressed': String(x.id === cargoPartes.id),
+            onclick: () => { cargoPartes = x; partes = [{ categoria: base || null, importe: Math.abs(x.importe) }, { categoria: null, importe: 0 }]; pintarSep(); } }, `${nombreDia(x.fecha)} · ${euros(Math.abs(x.importe))}`))) : h('span', { class: 'sec' }, `${nombreDia(cargoPartes.fecha)} · ${euros(total)}`),
+          partes.map((p, i) => h('div', { class: 'parte-sep' },
+            botonCat(p.categoria, (c) => { p.categoria = c; }, `Categoría de la parte ${i + 1}`),
+            h('label', { class: 'campo-euros' }, h('input', { type: 'text', inputmode: 'decimal', value: p.importe ? (p.importe / 100).toFixed(2).replace('.', ',') : '', 'aria-label': `Importe de la parte ${i + 1}`,
+              onchange: (e) => { p.importe = leerEuros(e.target.value) || 0; pintarSep(); } }), h('span', {}, '€')),
+            partes.length > 2 ? h('button', { type: 'button', class: 'boton-icono', 'aria-label': `Quitar parte ${i + 1}`, onclick: () => { partes.splice(i, 1); pintarSep(); } }, icono('M6 6l12 12M18 6 6 18')) : null)),
+          h('button', { type: 'button', class: 'boton secundario', onclick: () => { partes.push({ categoria: null, importe: Math.max(0, resto) }); pintarSep(); } }, '+ Añadir parte'),
+          h('div', { class: 'linea' }, h('span', { class: 'sec' }, 'Queda por repartir'), h('b', { id: 'queda', class: resto === 0 ? 'ingreso' : 'naranja' }, euros(resto))));
+        valido = resto === 0 && partes.every((p) => p.categoria && p.importe > 0) && partes.length >= 2;
+        const signo = Math.sign(cargoPartes.importe) || -1;
+        guardar = () => {
+          const resto2 = g.movs.filter((x) => x.id !== cargoPartes.id);
+          const cambios = [{ m: cargoPartes, partes: partes.map((p) => ({ categoria: p.categoria, importe: signo * p.importe })) }];
+          // El resto de cargos del grupo se quedan con la categoría elegida antes de separar (si la había).
+          if (base) for (const x of resto2) cambios.push({ m: x, categoria: base });
+          return cambios;
+        };
+      }
+      poner(zona,
+        h('div', { class: 'cabecera' }, h('button', { type: 'button', class: 'enlace', onclick: () => siguiente() }, '‹ Volver'), h('b', {}, 'Separar'), h('span')),
+        h('section', { class: 'tarjeta fila resumen-sep' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, g.movs[0].nombre),
+          h('span', { class: 'sub' }, g.movs.length > 1 ? `${g.movs.length} cargos` : nombreDia(g.movs[0].fecha))),
+          h('b', {}, euros(Math.abs(g.movs.reduce((s, x) => s + x.importe, 0))))),
+        tabs, cuerpo,
+        h('button', { type: 'button', class: 'boton', disabled: !valido, onclick: async () => {
+          const cambios = guardar();
+          cola.shift(); hechos++; siguiente();
+          const r = await guardarSeparacion(cambios);
+          avisar('Separado', { accion: 'Deshacer', alPulsar: async () => { await r.deshacer(); refrescar(); } });
+          if (!idUnico) await sincronizar();
+        } }, 'Guardar y seguir'));
+    }
+    pintarSep();
   }
 
   function actualizarProgreso() {

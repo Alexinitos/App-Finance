@@ -5,7 +5,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 ## Reglas no negociables
 1. Todo en español: interfaz, código, commits y documentos.
 2. Nunca perder datos: cada cambio de estructura con migración y prueba; borrar deja lápida; acciones grandes con Deshacer.
-3. Local-first: los datos viven en IndexedDB del dispositivo. Cero red (CSP `connect-src 'self'` en `_headers` y en el HTML).
+3. Local-first: los datos viven en IndexedDB del dispositivo. Cero red salvo `/api/precios` del mismo dominio, que solo recibe ISIN o símbolos (CSP `connect-src 'self'` en `_headers` y en el HTML).
 4. Sin librerías ni paso de compilación, salvo decisión explícita anotada abajo.
 5. Dinero en céntimos enteros; fechas AAAA-MM-DD.
 6. Nunca subir extractos reales, IBAN ni datos personales (el `.gitignore` bloquea xlsx, csv y pdf salvo `docs/backlog.xlsx`). Las pruebas usan datos inventados; las de datos reales solo en local (`EXTRACTO_IBERCAJA`, `EXCEL_FINANZAS`).
@@ -14,11 +14,13 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 
 ## Arquitectura
 - `app/` es lo único publicado. `index.html` + `estilos.css` + módulos ES en `app/js/`; cada pantalla en `app/js/pantallas/` y se carga al entrar en ella.
-- Datos: `db.js` (IndexedDB, esquema 4, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
-- Importación: `xlsx.js` + `zip.js` (sin librerías) → perfiles de banco en `perfiles/` → `saldos.js` → `importar.js`.
+- Datos: `db.js` (IndexedDB, esquema 5 con `operaciones` y `precios`, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
+- Importación: `xlsx.js` + `zip.js` y `csv.js` (sin librerías) → perfiles de banco en `perfiles/` (Ibercaja .xlsx, Trade Republic .csv sin saldo: se calcula) → `saldos.js` → `importar.js`. Nombres de banco en `bancos.js`.
 - Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas fijas y luego mezcla de fuentes con probabilidad) con `biblioteca.js` (marcas comunes), la biblioteca personal del Excel y `modelo.js` (bayesiano ingenuo que se reentrena con lo confirmado); `clasificador.js` conecta con la base de datos y guarda el aprendizaje (acierto por fuente y umbral para el 95 %).
 - Gastos compartidos y devoluciones: `compartidos.js` (tu parte, te deben, Bizum recibido ↔ gasto reciente).
-- Cálculos puros: `calculos.js`, `analisis.js`, `recurrentes.js`, `patrimonio.js`, `ia.js`.
+- Cálculos puros: `calculos.js`, `analisis.js`, `decidir.js` (gastar al día, fin de mes, avisos, colchón, ahorro real, mismo mes), `recurrentes.js`, `patrimonio.js`, `inversiones.js` (posiciones, TIR, evolución, proyección), `ia.js`.
+- Precios: `worker/index.js` (Worker de Cloudflare, solo `/api/precios`; fuente pública con caché) y `precios.js` en la app (como mucho 1 vez por hora; sin conexión, lo guardado).
+- Estilo: tokens en `estilos.css` (claro = opción A, oscuro = opción B; colores de categoría como variables `--c-<color>-f/t`); letra Plus Jakarta Sans incluida en `app/fuentes/` (OFL).
 - `sw.js`: caché por versión (`finanzas-vX.Y.Z`) con todos los ficheros; aviso de versión nueva en la app.
 
 ## Método
@@ -44,13 +46,15 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - 01-11-2026 · Sin zoom, como una app (usuario). Se acepta la pérdida de esa ayuda de accesibilidad; el tamaño de texto del sistema sigue funcionando.
 - 01-11-2026 · Versiones grandes: v2.0 con 20 tickets, entera aunque se alargue (usuario).
 - 01-11-2026 · v2.1: categorización probabilística que se ajusta sola, con objetivo de 95 % de acierto en lo asignado solo (usuario).
+- 02-11-2026 · Rediseño: claro con los colores de A y oscuro con los de B; elección por pantalla en `docs/plan_v2.2.md` (usuario).
+- 02-11-2026 · Precios de la cartera a través de la propia web (`/api/precios`); solo salen ISIN o símbolos (usuario).
 - 01-11-2026 · Lecciones de Fitness no adoptadas: «+» flotante y quitar colores por categoría.
 
 ## Preguntas abiertas
-- Importador de Trade Republic: falta un fichero de ejemplo (CSV o PDF).
+- Fuente de precios: comprobar en la web publicada que `/api/precios` responde para los 5 activos (no se pudo probar desde el entorno de desarrollo).
 - Natixis: qué producto es y qué fichero permite descargar.
 - Medir el acierto de la categorización (B-016) cuando estén revisados agosto a octubre.
 
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".
-- Diseño: lienzo "Presupuesto: diseño de pantallas".
+- Diseño: lienzo "Finanzas: rediseño (2 opciones por pantalla)", fila «Elegido» (antes: "Presupuesto: diseño de pantallas").

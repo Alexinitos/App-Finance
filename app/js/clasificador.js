@@ -1,6 +1,6 @@
 // Puente entre el motor de categorización y la base de datos.
 import * as db from './db.js';
-import { CATALOGO } from './categorias.js';
+import { CATALOGO, conTonos } from './categorias.js';
 import { categorizar, aplicar, historialDe, detectarTitular } from './categorizar.js';
 import { entrenar, evaluar } from './modelo.js';
 
@@ -9,7 +9,7 @@ export async function sembrarCategorias() {
 }
 
 export async function categorias() {
-  return (await db.todos('categorias')).sort((a, b) => a.orden - b.orden);
+  return (await db.todos('categorias')).map(conTonos).sort((a, b) => a.orden - b.orden);
 }
 
 export async function contexto(extra = []) {
@@ -247,4 +247,16 @@ export async function enlazarDevolucion(ingreso, sug) {
   const g = await db.obtener('movimientos', sug.gasto.id);
   if (!g.compartido && sug.personas > 1) await db.guardar('movimientos', { ...g, compartido: { personas: sug.personas }, partes: null });
   await db.guardar('movimientos', { ...ingreso, reembolsa: g.id, categoria: g.categoria || 'reembolsos', sugerencia: null, revisado: true, confianza: 'alta', motivo: 'reembolso' });
+}
+
+// B-095: guardar una separación hecha en Revisar. cambios: [{ m, categoria }] o [{ m, partes: [{ categoria, importe }] }].
+export async function guardarSeparacion(cambios) {
+  const previos = cambios.map((c) => ({ ...c.m }));
+  for (const c of cambios) if (c.categoria) await aprender([c.m], c.categoria);
+  const base = { sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario' };
+  await db.guardar('movimientos', ...cambios.map((c) => (c.partes
+    ? { ...c.m, ...base, partes: c.partes, categoria: c.partes[0].categoria }
+    : { ...c.m, ...base, categoria: c.categoria, partes: null })));
+  await recategorizarPendientes();
+  return { deshacer: async () => { await db.guardar('movimientos', ...previos); await recategorizarPendientes(); } };
 }

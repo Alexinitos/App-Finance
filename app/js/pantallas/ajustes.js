@@ -128,30 +128,30 @@ export async function pintar(raiz, [seccionParam] = []) {
   // Menú
   const op = (href, icon, color, texto, detalle) => {
     const ic = h('span', { class: 'icono pequeno-m' }, icono(icon));
-    ic.style.setProperty('background', color, 'important'); ic.style.color = '#fff';
+    ic.style.background = `var(--c-${color}-f)`; ic.style.color = `var(--c-${color}-t)`;
     return h('a', { class: 'fila', href }, ic, h('span', { class: 'txt' }, h('span', { class: 'nom' }, texto), detalle ? h('span', { class: 'sub' }, detalle) : null), icono('M9 5.5 15.5 12 9 18.5'));
   };
   poner(raiz,
     h('a', { class: 'enlace', href: '#/inicio' }, '‹ Inicio'),
     h('h1', {}, 'Ajustes'),
     h('div', { class: 'lista menu' },
-      op('#/ideas/idea', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z', '#E0A100', 'Ideas y mejoras', nIdeas ? `${nIdeas} pendientes` : 'Apunta lo que se te ocurra'),
-      op('#/ideas/problema', 'M12 8v5M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z', '#C62828', 'Reportar un problema'),
-      op('#/ajustes/copia', 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', '#1B7A36', 'Copia de seguridad', ultimaCopia ? `Última: ${nombreDia(ultimaCopia)}` : 'Sin copia')),
+      op('#/ideas/idea', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z', 'ocre', 'Ideas y mejoras', nIdeas ? `${nIdeas} pendientes` : 'Apunta lo que se te ocurra'),
+      op('#/ideas/problema', 'M12 8v5M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z', 'rosa', 'Reportar un problema'),
+      op('#/ajustes/copia', 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', 'verde', 'Copia de seguridad', ultimaCopia ? `Última: ${nombreDia(ultimaCopia)}` : 'Sin copia')),
     h('div', { class: 'lista menu' },
-      op('#/biblioteca', 'M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5 1z', '#6B3FA0', 'Biblioteca de comercios'),
-      op('#/categorias', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#0A66D8', 'Categorías'),
-      op('#/ajustes/aprendizaje', 'M3.5 17 9.5 11l4 4 7-7.5M15 7.5h5.5V13', '#1B7A36', 'Aprendizaje', 'Cómo acierta la categorización'),
-      op('#/reglas', 'M5 7h14M5 12h10M5 17h6', '#0B7A7A', 'Reglas aprendidas', `${reglas.filter((r) => r.origen === 'usuario').length} tuyas · ${reglas.filter((r) => r.origen === 'excel').length} de tu Excel`),
-      op('#/recurrentes', 'M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', '#C2570C', 'Cargos fijos y avisos'),
-      op('#/rutina', 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14', '#0A66D8', 'Rutina de importación')),
+      op('#/biblioteca', 'M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5 1z', 'morado', 'Biblioteca de comercios'),
+      op('#/categorias', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', 'azul', 'Categorías'),
+      op('#/ajustes/aprendizaje', 'M3.5 17 9.5 11l4 4 7-7.5M15 7.5h5.5V13', 'verde', 'Aprendizaje', 'Cómo acierta la categorización'),
+      op('#/reglas', 'M5 7h14M5 12h10M5 17h6', 'turquesa', 'Reglas aprendidas', `${reglas.filter((r) => r.origen === 'usuario').length} tuyas · ${reglas.filter((r) => r.origen === 'excel').length} de tu Excel`),
+      op('#/recurrentes', 'M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'naranja', 'Cargos fijos y avisos'),
+      op('#/rutina', 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14', 'azul', 'Rutina de importación')),
     h('div', { class: 'lista menu' },
-      op('#/ajustes/seguridad', 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', '#44546A', 'Seguridad', pin ? 'PIN activado' : 'Sin PIN'),
-      op('#/ajustes/apariencia', 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z', '#1C1C1E', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema]),
-      op('#/ajustes/almacenamiento', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', '#8E8E93', 'Almacenamiento', plural(nMov, 'movimiento'))),
+      op('#/ajustes/seguridad', 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', 'gris', 'Seguridad', pin ? 'PIN activado' : 'Sin PIN'),
+      op('#/ajustes/apariencia', 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z', 'gris', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema]),
+      op('#/ajustes/almacenamiento', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', 'gris', 'Almacenamiento', plural(nMov, 'movimiento'))),
     h('div', { class: 'lista menu' },
-      op('#/ia', 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6', '#6B3FA0', 'Preguntar a la IA', 'Resumen anónimo para Claude'),
-      op('#/bienvenida', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16v-4M12 8h.01', '#0A66D8', 'Ver la bienvenida')),
+      op('#/ia', 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6', 'morado', 'Preguntar a la IA', 'Resumen anónimo para Claude'),
+      op('#/bienvenida', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16v-4M12 8h.01', 'azul', 'Ver la bienvenida')),
     h('p', { class: 'pie' }, `Versión ${VERSION}`),
   );
 }

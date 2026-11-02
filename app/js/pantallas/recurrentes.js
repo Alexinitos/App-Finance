@@ -49,7 +49,7 @@ export async function pintar(raiz) {
     avisos.length ? [h('div', { class: 'dia' }, 'Avisos'), h('div', { class: 'lista' }, avisos.map((a) => {
       const [t, sub] = textoAviso(a);
       const ic = h('span', { class: 'icono' }, icono('M12 8v5M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z'));
-      ic.style.background = '#FFF1E0'; ic.style.color = '#B45309';
+      ic.style.background = 'var(--naranja-suave)'; ic.style.color = 'var(--naranja-texto)';
       return h('div', { class: 'fila aviso-fila' }, ic, h('span', { class: 'txt' }, h('span', { class: 'nom' }, t), h('span', { class: 'sub' }, sub)),
         h('button', { type: 'button', class: 'enlace', 'aria-label': 'Descartar aviso', onclick: async () => { await descartarAviso(a.id); refrescar(); } }, 'Vale'));
     }))] : null,

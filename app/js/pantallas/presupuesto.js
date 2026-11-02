@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
 import { totales, rangoMes, mesRelativo, aviso, presupuestoEfectivo } from '../calculos.js';
-import { h, refrescar, poner, icono, euros, eurosRedondo, avisar, hoyISO, MESES_LARGOS, tonoAviso, leerEuros } from '../ui.js';
+import { h, refrescar, poner, icono, euros, eurosRedondo, avisar, hoyISO, MESES_LARGOS, tonoAviso, leerEuros, anillo, plural } from '../ui.js';
 
 export async function pintar(raiz, [mesParam] = []) {
   const mes = /^\d{4}-\d{2}$/.test(mesParam || '') ? mesParam : hoyISO().slice(0, 7);
@@ -18,23 +18,23 @@ export async function pintar(raiz, [mesParam] = []) {
   const totalPres = delGrupo('gasto').reduce((s, c) => s + (pres.get(c.id) || 0), 0);
   const porGastar = totalPres - t.gastos;
 
+  // B-096: cada categoría es una baldosa con su anillo, el % y «gastado / presupuesto» (toca la cifra para cambiarla).
   function fila(c, gastado, presupuesto) {
     const nivel = aviso(gastado, presupuesto);
-    const [color, pista] = tonoAviso(nivel);
-    const ic = h('span', { class: 'icono' }, icono(c.icono));
-    ic.style.background = c.fondo; ic.style.color = c.tinta;
-    const barra = h('div', { class: 'barra-pres' }, h('div'));
-    barra.style.background = pista;
-    barra.firstChild.style.width = (presupuesto ? Math.min(100, Math.round((gastado / presupuesto) * 100)) : 0) + '%';
-    barra.firstChild.style.background = c.tipo === 'ahorro' ? '#1B7A36' : color;
+    const pasado = c.tipo === 'gasto' && presupuesto && gastado > presupuesto;
+    const ic = icono(c.icono);
+    ic.style.color = c.tinta;
+    const anil = anillo({ tam: 46, grosor: 5, fraccion: presupuesto ? gastado / presupuesto : 0, color: pasado ? 'var(--rojo)' : c.tipo === 'ahorro' ? 'var(--verde)' : c.tinta, pista: c.fondo, contenido: ic });
     const cifra = h('button', { type: 'button', class: 'cifra-pres', 'aria-label': `Presupuesto de ${c.nombre}`,
       onclick: () => editar(c, base.get(c.id) || 0, cifra) }, `${eurosRedondo(gastado).replace(' €', '')} / ${presupuesto ? eurosRedondo(presupuesto) : '—'}`);
-    if (nivel >= 100 && c.tipo === 'gasto') cifra.classList.add('rojo');
     const extra = arrastrado.get(c.id);
-    return h('div', { class: 'fila pres', 'data-cat': c.id }, h('a', { href: `#/categoria/${c.id}/${mes}`, 'aria-label': `Ver ${c.nombre}`, class: 'enlace-icono' }, ic),
-      h('div', { class: 'txt' }, h('div', { class: 'linea' }, h('a', { class: 'nom', href: `#/categoria/${c.id}/${mes}` }, c.nombre),
-        extra ? h('span', { class: 'arrastre', title: 'Del mes anterior' }, eurosRedondo(extra).replace(/^(?!-)/, '+')) : null,
-        nivel && c.tipo === 'gasto' ? h('span', { class: 'aviso-pct', 'data-nivel': nivel }, nivel === 100 ? 'Pasado' : nivel + ' %') : null, cifra), barra));
+    const pct = presupuesto ? Math.round((gastado / presupuesto) * 100) : null;
+    return h('div', { class: 'fila pres baldosa' + (pasado ? ' pasada' : ''), 'data-cat': c.id },
+      h('div', { class: 'linea' }, h('a', { href: `#/categoria/${c.id}/${mes}`, 'aria-label': `Ver ${c.nombre}`, class: 'enlace-icono' }, anil),
+        pct !== null ? h('span', { class: 'aviso-pct', 'data-nivel': c.tipo === 'gasto' ? nivel : 0 }, pasado ? 'Pasado' : `${pct} %`) : null),
+      h('a', { class: 'nom', href: `#/categoria/${c.id}/${mes}` }, c.nombre),
+      cifra,
+      extra ? h('span', { class: 'arrastre', title: 'Del mes anterior' }, eurosRedondo(extra).replace(/^(?!-)/, '+')) : null);
   }
 
   function editar(c, actual, nodo) {
@@ -80,29 +80,28 @@ export async function pintar(raiz, [mesParam] = []) {
   const sinUsar = delGrupo('gasto').filter((c) => !gastos.includes(c));
   const [a, m] = mes.split('-').map(Number);
 
+  const pasadas = gastos.filter((c) => pres.get(c.id) && (t.gasto.get(c.id) || 0) > pres.get(c.id)).length;
   poner(raiz,
     h('div', { class: 'cabecera' },
-      h('h1', {}, MESES_LARGOS[m - 1] + (a !== Number(hoyISO().slice(0, 4)) ? ' ' + a : '')),
+      h('h1', { class: 'titulo-pequeno' }, 'Presupuesto · ' + MESES_LARGOS[m - 1].toLowerCase() + (a !== Number(hoyISO().slice(0, 4)) ? ' ' + a : '')),
       h('div', { class: 'flechas-mes' },
         h('a', { href: `#/presupuesto/${mesRelativo(mes, -1)}`, 'aria-label': 'Mes anterior' }, icono('M14.5 6 8.5 12l6 6')),
         h('a', { href: `#/presupuesto/${mesRelativo(mes, 1)}`, 'aria-label': 'Mes siguiente' }, icono('M9.5 6l6 6-6 6')))),
     totalPres
-      ? h('section', { class: 'tarjeta resumen-pres' }, h('span', { class: 'sec' }, porGastar >= 0 ? 'Por gastar' : 'Te has pasado'),
-        h('span', { class: 'grande-2' + (porGastar < 0 ? ' rojo' : ''), id: 'por-gastar' }, eurosRedondo(Math.abs(porGastar))))
+      ? h('section', { class: 'mes-cifra resumen-pres' }, h('span', { class: 'sec fuerte' }, porGastar >= 0 ? 'Por gastar' : 'Te has pasado'),
+        h('span', { class: 'cifra-mes' + (porGastar < 0 ? ' rojo' : ' acento'), id: 'por-gastar' }, eurosRedondo(Math.abs(porGastar))),
+        h('span', { class: 'sec' }, `Gastado ${eurosRedondo(t.gastos)} de ${eurosRedondo(totalPres)}`, pasadas ? h('b', { class: 'naranja' }, ` · ${plural(pasadas, 'categoría pasada', 'categorías pasadas')}`) : null),
+        h('span', { class: 'sec pequeno-txt' }, `Ingresos ${eurosRedondo(t.ingresos)} · balance ${t.saldo >= 0 ? '+' : '−'}${eurosRedondo(Math.abs(t.saldo))}`))
       : h('section', { class: 'tarjeta' }, h('h2', {}, 'Crea tu presupuesto'), h('p', { class: 'sec' }, 'Toca una cifra para fijar un importe, o empieza con la media de tus últimos 3 meses.'),
         h('button', { type: 'button', class: 'boton sec-boton', onclick: sugerir }, 'Sugerir según mis gastos')),
-    h('div', { class: 'cifras resumen-mes' },
-      h('div', {}, h('b', { class: 'ingreso' }, eurosRedondo(t.ingresos)), h('span', {}, 'Ingresos')),
-      h('div', {}, h('b', {}, eurosRedondo(t.gastos)), h('span', {}, 'Gastos')),
-      h('div', {}, h('b', { class: t.saldo >= 0 ? 'ingreso' : 'rojo' }, eurosRedondo(t.saldo)), h('span', {}, 'Balance'))),
-    h('div', { class: 'dia' }, 'Gastos'),
-    h('div', { class: 'lista' }, gastos.length ? gastos.map((c) => fila(c, t.gasto.get(c.id) || 0, pres.get(c.id) || 0)) : h('p', { class: 'vacio' }, 'Sin gastos este mes')),
     t.pendienteGasto ? h('a', { class: 'franja', href: '#/revisar' }, h('span', {}, `${euros(t.pendienteGasto)} sin categoría`), h('span', { class: 'accion' }, 'Revisar')) : null,
-    ahorros.length ? [h('div', { class: 'dia' }, 'Ahorro'), h('div', { class: 'lista' }, ahorros.map((c) => fila(c, t.ahorro.get(c.id) || 0, pres.get(c.id) || 0)))] : null,
+    h('div', { class: 'dia' }, 'Gastos'),
+    gastos.length ? h('div', { class: 'rejilla-pres' }, gastos.map((c) => fila(c, t.gasto.get(c.id) || 0, pres.get(c.id) || 0))) : h('p', { class: 'vacio' }, 'Sin gastos este mes'),
+    ahorros.length ? [h('div', { class: 'dia' }, 'Ahorro e inversión'), h('div', { class: 'rejilla-pres' }, ahorros.map((c) => fila(c, t.ahorro.get(c.id) || 0, pres.get(c.id) || 0)))] : null,
     h('label', { class: 'tarjeta fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Arrastrar lo que sobra'), h('span', { class: 'sub' }, 'Lo que sobra o falta en cada categoría pasa al mes siguiente')),
       h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: arrastre, 'aria-label': 'Arrastrar lo que sobra',
         onchange: async (e) => { await db.guardar('ajustes', { clave: 'arrastre', valor: e.target.checked }); refrescar(); } })),
     sinUsar.length ? h('details', { class: 'mas-cats' }, h('summary', {}, 'Otras categorías'),
-      h('div', { class: 'lista' }, sinUsar.map((c) => fila(c, 0, 0)))) : null,
+      h('div', { class: 'rejilla-pres' }, sinUsar.map((c) => fila(c, 0, 0)))) : null,
   );
 }

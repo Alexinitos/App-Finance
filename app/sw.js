@@ -1,7 +1,8 @@
 'use strict';
 // Subir CACHE en cada versión (lista de cierre).
-const CACHE = 'finanzas-v2.1.0';
+const CACHE = 'finanzas-v2.2.0';
 const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
+  'fuentes/plus-jakarta-sans.woff',
   'iconos/apple-touch-icon.png',
   'iconos/favicon-32.png',
   'iconos/icono-192.png',
@@ -9,6 +10,7 @@ const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'iconos/icono-maskable-512.png',
   'js/analisis.js',
   'js/app.js',
+  'js/bancos.js',
   'js/biblioteca.js',
   'js/bloqueo.js',
   'js/calculos.js',
@@ -18,11 +20,14 @@ const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'js/comercios.js',
   'js/compartidos.js',
   'js/copia.js',
+  'js/csv.js',
   'js/db.js',
+  'js/decidir.js',
   'js/ejemplo.js',
   'js/formatos.js',
   'js/ia.js',
   'js/importar.js',
+  'js/inversiones.js',
   'js/modelo.js',
   'js/pantallas/ajustes.js',
   'js/pantallas/analisis.js',
@@ -45,6 +50,8 @@ const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'js/pantallas/semana.js',
   'js/patrimonio.js',
   'js/perfiles/ibercaja.js',
+  'js/perfiles/traderepublic.js',
+  'js/precios.js',
   'js/recurrentes.js',
   'js/saldos.js',
   'js/ui.js',
@@ -60,5 +67,7 @@ self.addEventListener('activate', (e) => {
   self.clients.claim();
 });
 self.addEventListener('fetch', (e) => {
+  // Los precios (/api/precios) siempre van a la red: la app guarda el último en su base de datos.
+  if (new URL(e.request.url).pathname.startsWith('/api/')) return;
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
 });

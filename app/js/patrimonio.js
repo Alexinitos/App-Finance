@@ -1,5 +1,8 @@
 // B-030 / B-034 / B-035: patrimonio por cuentas, objetivos y previsión de fin de mes.
 import * as db from './db.js';
+import { NOMBRES_BANCO } from './bancos.js';
+import { evolucion, cartera } from './inversiones.js';
+import { guardados, mapas } from './precios.js';
 
 export const TIPOS_CUENTA = { cuenta: 'Cuenta', ahorro: 'Ahorro', inversion: 'Inversión' };
 
@@ -14,7 +17,17 @@ export async function cuentas() {
     const ms = movs.filter((m) => m.banco === banco && Number.isInteger(m.saldo)).sort((a, b) => (a.fecha > b.fecha ? 1 : a.fecha < b.fecha ? -1 : (a.seq ?? 0) - (b.seq ?? 0)));
     const serie = new Map();
     for (const m of ms) serie.set(m.fecha, m.saldo); // el último del día es el cierre
-    lista.push({ id: 'banco:' + banco, nombre: banco === 'ibercaja' ? 'Ibercaja' : banco, tipo: 'cuenta', origen: 'banco', serie: [...serie.entries()] });
+    lista.push({ id: 'banco:' + banco, nombre: NOMBRES_BANCO[banco] || banco, tipo: banco === 'traderepublic' ? 'ahorro' : 'cuenta', origen: 'banco', serie: [...serie.entries()] });
+  }
+  // v2.2: la cartera importada (operaciones) es una cuenta más, valorada con los precios guardados.
+  const ops = await db.todos('operaciones');
+  if (ops.length) {
+    const { actuales, historicos } = mapas(await guardados());
+    const hoy = new Date().toISOString().slice(0, 10);
+    const c = cartera(ops, actuales);
+    const serie = evolucion(ops, historicos, hoy, 7).map((p) => [p.fecha, p.valor]);
+    if (serie.length) serie[serie.length - 1][1] = c.valor;
+    lista.push({ id: 'cartera', nombre: 'Cartera', tipo: 'inversion', origen: 'cartera', serie, todosConMercado: c.todosConMercado });
   }
   for (const c of manuales.sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))) {
     const serie = saldos.filter((s) => s.cuenta === c.id).sort((a, b) => (a.fecha > b.fecha ? 1 : -1)).map((s) => [s.fecha, s.saldo]);
