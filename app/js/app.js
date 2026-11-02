@@ -53,6 +53,8 @@ async function navegar() {
   if (mio !== turno) return;
   const cambio = location.hash !== ultimaRuta;
   const colocar = () => {
+    // Con transición, esto se ejecuta un poco después: si mientras tanto se ha repintado, no se pisa.
+    if (mio !== turno) return;
     raiz.replaceChildren(...borrador.childNodes);
     document.body.dataset.ruta = location.hash; // pantalla colocada (lo usan las pruebas)
     if (cambio) window.scrollTo(0, 0); // al refrescar la misma pantalla se mantiene el scroll

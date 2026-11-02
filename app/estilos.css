@@ -500,3 +500,36 @@ html[data-tema=oscuro]{--semana-fondo:#16191E;--semana-texto:#F4F5F7;--semana-an
 .proyeccion{display:flex;flex-direction:column;gap:10px}
 .proyeccion .linea b{font-size:18px;font-variant-numeric:tabular-nums}
 .texto{color:var(--texto)}
+/* B-097: Análisis estilo A */
+.pildora-mes{background:var(--tarjeta);border-radius:22px;padding:0 2px;align-items:center}
+.pildora-mes a{width:40px}
+.pildora-mes .mes-actual{font-size:15px;font-weight:700;color:var(--texto);min-width:auto}
+.insight{border-radius:24px}
+.insight.destacada{background:var(--azul);color:var(--sobre-azul);gap:4px}
+.insight.destacada .etiqueta{font-size:14px;font-weight:700;opacity:.9}
+.insight.destacada .cifra-grande{font-size:40px;line-height:46px;font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.insight.destacada .cifra-grande small{font-size:17px;font-weight:700;letter-spacing:0;opacity:.85}
+.insight.destacada .sub{font-size:14px;opacity:.9}
+.grafica.ritmo{height:110px}
+.grafica.ritmo .media{stroke:var(--ter);stroke-width:1.5;stroke-dasharray:2 4}
+.baldosas-insight{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.baldosas-insight:empty{display:none}
+.baldosa-insight{border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.baldosa-insight .etiqueta{font-size:13px;font-weight:700}
+.baldosa-insight .cifra{font-size:28px;line-height:34px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.baldosa-insight .sub{font-size:13px;line-height:18px;overflow:hidden;text-overflow:ellipsis}
+.baldosa-insight[data-tono=verde]{background:var(--verde-suave);color:var(--verde)}
+.baldosa-insight[data-tono=morado]{background:var(--morado-suave);color:var(--morado-texto)}
+.baldosa-insight[data-tono=celeste]{background:var(--celeste-suave);color:var(--celeste-texto)}
+.reparto-ahorro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.reparto-ahorro div{display:flex;flex-direction:column}
+.reparto-ahorro .sec{font-size:12px}
+.reparto-ahorro b{font-size:18px;font-variant-numeric:tabular-nums}
+.fila.comp .txt{gap:4px}
+.barra-comp{position:relative;height:8px;border-radius:4px;background:var(--linea);display:block}
+.barra-comp .lleno{display:block;height:100%;border-radius:4px;max-width:100%}
+.barra-comp .marca{position:absolute;top:-3px;width:2px;height:14px;border-radius:1px;background:var(--texto)}
+.variacion.sube{color:var(--naranja-texto)}
+#avisos .fila{padding:8px 0;gap:10px}
+#avisos .txt{display:flex;flex-direction:column;min-width:0;flex:1}
+#avisos .nom{white-space:normal}
