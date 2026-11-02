@@ -51,7 +51,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - 01-11-2026 · Lecciones de Fitness no adoptadas: «+» flotante y quitar colores por categoría.
 
 ## Preguntas abiertas
-- Precios: el Worker (`worker/`) está desactivado en `wrangler.jsonc` porque Workers Builds falla al añadir `main` (probado también sin `run_worker_first` y sin exports con nombre). Hace falta el registro del build en Cloudflare. Mientras, la app usa el precio de la última compra.
+- Workers Builds falla desde el commit 33157ea (02-11-2026, solo cambiaba CLAUDE.md), también con la configuración de siempre: la web sigue en la v2.1.0. Hace falta ver el registro del build en Cloudflare. Cuando publique, activar el Worker de precios (`worker/`): añadir `"main": "worker/index.js"` y `"binding": "ASSETS"` en `wrangler.jsonc`. Mientras, la app usa el precio de la última compra.
 - Natixis: qué producto es y qué fichero permite descargar.
 - Medir el acierto de la categorización (B-016) cuando estén revisados agosto a octubre.
 
