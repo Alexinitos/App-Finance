@@ -86,3 +86,4 @@ Arreglos hechos en la revisión:
 - Rendimiento con 10.000 movimientos y CPU×4: arranque 310 ms (≤ 400) · Análisis 150 ms (≤ 500) · Revisar 90 ms.
 - Barrido de 29 pantallas a 320, 390 y 1.280 px, claro y oscuro, también con datos de Trade Republic: sin errores ni desbordes (corregido un desborde de las baldosas de Análisis a 320 px).
 - Sin conexión: 60 ficheros en caché (`finanzas-v2.2.0`), incluida la letra.
+- Publicación: Workers Builds falló al activar el Worker de precios (3 intentos). Se publica la v2.2 sin él; el Worker queda en `worker/` listo para activar cuando se vea el registro del build. Sin precios, la cartera se valora con el precio de la última compra y lo indica.

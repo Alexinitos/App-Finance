@@ -51,7 +51,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - 01-11-2026 · Lecciones de Fitness no adoptadas: «+» flotante y quitar colores por categoría.
 
 ## Preguntas abiertas
-- Fuente de precios: comprobar en la web publicada que `/api/precios` responde para los 5 activos (no se pudo probar desde el entorno de desarrollo).
+- Precios: el Worker (`worker/`) está desactivado en `wrangler.jsonc` porque Workers Builds falla al añadir `main` (probado también sin `run_worker_first` y sin exports con nombre). Hace falta el registro del build en Cloudflare. Mientras, la app usa el precio de la última compra.
 - Natixis: qué producto es y qué fichero permite descargar.
 - Medir el acierto de la categorización (B-016) cuando estén revisados agosto a octubre.
 
