@@ -58,3 +58,18 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".
 - Diseño: lienzo "Finanzas: rediseño (2 opciones por pantalla)", fila «Elegido» (antes: "Presupuesto: diseño de pantallas").
+
+## Bandeja de Bitácora
+
+Bitácora (la app de seguimiento) deja los cambios de backlog e ideas de esta app en `bandeja/finance.json` del repositorio `Alexinitos/Bitacora` (contrato: `docs/formato_seguimiento.md` § 9 de ese repositorio). Al empezar una sesión, o cuando el usuario diga «procesa la bandeja de Bitácora»:
+
+1. Lee `bandeja/finance.json` del repositorio `Alexinitos/Bitacora`. Si no hay lotes con `"estado": "pendiente"`, no hay nada que hacer.
+2. Aplica cada lote pendiente al Excel del backlog de esta app con las reglas del backlog:
+   - no borres filas: eliminar = Estado Descartado;
+   - a los tickets nuevos les das el siguiente ID libre y, si hay columna de notas, anotas «Bitácora <lote>»;
+   - las ideas van a la hoja Ideas;
+   - si el valor `antes` de un cambio ya no coincide con el Excel, no lo pises: anótalo como incidencia.
+3. Sube el Excel a este repositorio.
+4. En `bandeja/finance.json` de `Alexinitos/Bitacora`, cambia cada lote aplicado a `"estado": "procesado"` y añade `"procesado": { "fecha": "<ISO>", "ids": { "<título del ticket nuevo>": "<ID asignado>" }, "incidencias": [] }`. Sube ese archivo al repositorio de Bitácora. No toques nada más de ese repositorio.
+5. Resume al usuario qué se aplicó y qué incidencias hubo.
+Backlog de esta app: `docs/backlog.xlsx` (prioridad Alta/Media/Baja, esfuerzo en la columna «Tamaño»).
