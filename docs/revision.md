@@ -94,3 +94,15 @@ Arreglos hechos en la revisión:
 - Barrido de 16 pantallas con datos de ejemplo a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
 - Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.2.1`).
 - Hallazgo: «Workers Builds» no bloqueaba la publicación. Cada push a `main` lanza 2 o 3 builds; uno sale bien (es el que publica) y los demás fallan, igual desde la v0.7. La web ya servía la v2.2.0. El aviso rojo sale del build sobrante; falta su registro para quitarlo.
+
+# Revisión v2.3.0 (21-11-2026) — más automática
+- Hechos: B-110, B-111, B-112, B-113, B-114, B-116, B-120. B-119 a medias (datos y casado; la pantalla espera a diseño). B-115 descartado: ya lo hacía Revisar. Pendientes de diseño: B-117, B-118, B-121.
+- 102 pruebas automáticas en verde (+7 en `test_v23.py`) y la de rendimiento, que ahora mide también Ajustes › Aprendizaje.
+- Precios (B-110): IE00B4L5Y983 (MSCI World) fallaba porque la búsqueda solo daba Londres en dólares. Ahora se prueba el mismo símbolo en Ámsterdam, Xetra y Milán y, al final, Stuttgart. Comprobado contra la fuente real con 6 activos públicos: todos con precio en euros.
+- Categorización: con 392 movimientos inventados, lo asignado solo pasa del 80,1 % al 93,4 % con el mismo acierto (100 %). Las fuentes nuevas aportan: importe fijo 44 de 44, por persona 6 de 6. Tu cifra real aparece en Ajustes › Aprendizaje.
+- Hallazgo corregido: la primera versión de la medición tardaba 5,7 s con 10.000 movimientos. Ahora mide los 500 confirmados más recientes y reentrena el modelo cada 10 %: 70 ms (unos 250 ms con CPU×4).
+- Hallazgo corregido: con varios ficheros, el error de un fichero no reconocido decía de cuál era, pero cambiaba el texto del caso de un solo fichero. Ahora solo lo dice cuando hay varios.
+- Simplificación (B-120): fechas y mediana en un solo sitio (antes en 5 y 2 módulos); fuera `leerXlsx` y `evaluar`, sin uso.
+- Rendimiento con 6.570 movimientos y CPU×4 (mediana de 3): arranque 324–333 ms (≤ 400) · Análisis 416–437 ms (≤ 500) · Aprendizaje 230–285 ms (≤ 500). En este contenedor hubo ejecuciones sueltas de hasta 554 ms por carga externa; repetidas, el mismo código vuelve a esas cifras.
+- Barrido de 18 pantallas con datos de ejemplo a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.3.0`, con `medir.js` y `apuntes.js`).

@@ -1,5 +1,5 @@
 """B-073: presupuesto de rendimiento. 3 años de datos simulados (≈ 6.600 movimientos) con la CPU 4 veces más lenta.
-Mediana de 3 rondas. Presupuestos: arranque hasta ver Inicio y pantalla pesada (Análisis)."""
+Mediana de 3 rondas. Presupuestos: arranque hasta ver Inicio y pantallas pesadas (Análisis; Ajustes › Aprendizaje, que mide el acierto hacia atrás)."""
 import statistics
 import time
 
@@ -34,7 +34,7 @@ def test_presupuesto_de_rendimiento(navegador, servidor):
     p.evaluate(GENERAR, 3 * 365 * 6)
     cdp = ctx.new_cdp_session(p)
     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
-    arranques, pesadas = [], []
+    arranques, pesadas, aprendizaje = [], [], []
     for _ in range(3):
         t = time.perf_counter()
         p.goto(servidor + "/index.html#/inicio")
@@ -44,7 +44,11 @@ def test_presupuesto_de_rendimiento(navegador, servidor):
         p.goto(servidor + "/index.html#/analisis")
         p.locator('body[data-ruta="#/analisis"]').wait_for(state="attached")
         pesadas.append((time.perf_counter() - t) * 1000)
-    a, b = statistics.median(arranques), statistics.median(pesadas)
-    print(f"\nArranque {a:.0f} ms (≤ {ARRANQUE_MS}) · Análisis {b:.0f} ms (≤ {PESADA_MS})")
+        t = time.perf_counter()
+        p.goto(servidor + "/index.html#/ajustes/aprendizaje")
+        p.locator('body[data-ruta="#/ajustes/aprendizaje"]').wait_for(state="attached")
+        aprendizaje.append((time.perf_counter() - t) * 1000)
+    a, b, c = statistics.median(arranques), statistics.median(pesadas), statistics.median(aprendizaje)
+    print(f"\nArranque {a:.0f} ms (≤ {ARRANQUE_MS}) · Análisis {b:.0f} ms (≤ {PESADA_MS}) · Aprendizaje {c:.0f} ms (≤ {PESADA_MS})")
     ctx.close()
-    assert a <= ARRANQUE_MS and b <= PESADA_MS
+    assert a <= ARRANQUE_MS and b <= PESADA_MS and c <= PESADA_MS
