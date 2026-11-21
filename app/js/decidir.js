@@ -1,12 +1,10 @@
 // v2.2 · análisis que ayudan a decidir (B-102 a B-108). Cálculos puros; las pantallas solo los pintan.
 // Importes en céntimos. Si no hay datos suficientes, devuelven null (y la pantalla lo dice).
-import { totales, rangoMes, diasDelMes, mesRelativo } from './calculos.js';
+import { totales, rangoMes, diasDelMes, mesRelativo, sumarDias as masDias, mediana } from './calculos.js';
 import { ritmo } from './analisis.js';
 
 const DIA = 86400000;
-const masDias = (f, n) => new Date(Date.parse(f + 'T00:00:00Z') + n * DIA).toISOString().slice(0, 10);
 const finDe = (mes) => `${mes}-${String(diasDelMes(mes)).padStart(2, '0')}`;
-const mediana = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
 const tieneDatos = (movs, mes) => movs.some((m) => m.fecha.startsWith(mes));
 
 // Cargos e ingresos fijos que faltan de aquí a fin de mes (de los confirmados).

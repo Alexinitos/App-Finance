@@ -77,7 +77,7 @@ export async function pintar(raiz, [seccionParam] = []) {
   const borrarTxt = h('input', { type: 'text', class: 'campo', placeholder: 'Escribe BORRAR', 'aria-label': 'Confirmar borrado' });
 
   const nIdeas = (await db.todos('ideas')).filter((x) => !x.hecha).length;
-  const NOMBRE_FUENTE = { biblioteca: 'Tu Excel', historial: 'Lo que ya categorizaste', comun: 'Marcas conocidas', modelo: 'Modelo que aprende', parecido: 'Comercios parecidos', pista: 'Palabras clave' };
+  const NOMBRE_FUENTE = { biblioteca: 'Tu Excel', historial: 'Lo que ya categorizaste', comun: 'Marcas conocidas', modelo: 'Modelo que aprende', fijo: 'Importe fijo', persona: 'Por persona', mcc: 'Tipo de comercio', regla: 'Tus reglas', concepto: 'Concepto del banco', traspaso: 'Traspasos', parecido: 'Comercios parecidos', pista: 'Palabras clave' };
   const secciones = {
     aprendizaje: ['Aprendizaje', async () => {
       const ap = await estadoAprendizaje();
@@ -85,8 +85,11 @@ export async function pintar(raiz, [seccionParam] = []) {
       return [
         h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Asigna sola desde'), h('span', { class: 'sub' }, 'Por debajo, te pregunta')), h('b', { id: 'umbral' }, Math.round(ap.umbral * 100) + ' %')),
         h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Movimientos aprendidos')), h('b', {}, String(ap.entrenados))),
-        ap.evaluacion ? h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Acierto del modelo'), h('span', { class: 'sub' }, `En tus ${ap.evaluacion.n} últimos confirmados`)), h('b', { id: 'acierto-modelo' }, Math.round(ap.evaluacion.acierto * 100) + ' %'))
-          : h('p', { class: 'sec' }, 'El acierto se mide a partir de 30 movimientos confirmados.'),
+        ap.medida ? [
+          h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Acierto en lo que asigna sola'), h('span', { class: 'sub' }, `Medido con tus ${ap.medida.n} confirmados`, info('Recorre lo que ya confirmaste como si fuera nuevo, sin contar tus reglas. Se calcula en este dispositivo.'))),
+            h('b', { id: 'acierto-medido' }, ap.medida.acierto == null ? '—' : Math.round(ap.medida.acierto * 100) + ' %')),
+          h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Se asignan solos')), h('b', { id: 'cobertura' }, Math.round(ap.medida.cobertura * 100) + ' %')),
+        ] : h('p', { class: 'sec' }, 'El acierto se mide a partir de 30 movimientos confirmados.'),
         fuentes.length ? h('div', { class: 'dia' }, 'Acierto por fuente') : null,
         fuentes.map(([f, x]) => h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, NOMBRE_FUENTE[f] || f), h('span', { class: 'sub' }, `${x.a} de ${x.t}`)), h('b', {}, Math.round((x.a / Math.max(1, x.t)) * 100) + ' %'))),
         h('p', { class: 'pie izq' }, 'Se ajusta solo: las fuentes que fallan pesan menos y el umbral busca acertar el 95 %.'),

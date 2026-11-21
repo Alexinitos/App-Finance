@@ -101,3 +101,7 @@ export function presupuestoEfectivo(pres, movs, tipos, mes, arrastre) {
   }
   return { efectivo, arrastrado };
 }
+
+// Ayudas comunes (B-120: antes repetidas en varios módulos).
+export const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+export const mediana = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };

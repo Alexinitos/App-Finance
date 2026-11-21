@@ -22,15 +22,33 @@ const CABECERAS = {
 
 const json = (obj, estado = 200) => new Response(JSON.stringify(obj), { status: estado, headers: CABECERAS });
 
+// Bolsas europeas en euros, por orden de preferencia (Xetra primero).
+const BOLSAS_EUR = ['.DE', '.F', '.MI', '.AS', '.PA', '.MC', '.VI', '.BR'];
+const MAX_CANDIDATOS = 6;
+
+const cotizables = (busqueda) => (busqueda?.quotes || []).filter((q) => q.symbol && (q.quoteType === 'ETF' || q.quoteType === 'EQUITY' || q.quoteType === 'MUTUALFUND'));
+
 // Elige la cotización en euros de un ISIN: Xetra primero, luego otras bolsas europeas en EUR.
 export function elegirSimbolo(busqueda) {
-  const quotes = (busqueda?.quotes || []).filter((q) => q.symbol && (q.quoteType === 'ETF' || q.quoteType === 'EQUITY' || q.quoteType === 'MUTUALFUND'));
-  const orden = ['.DE', '.F', '.MI', '.AS', '.PA', '.MC', '.VI', '.BR'];
-  for (const suf of orden) {
-    const q = quotes.find((x) => x.symbol.endsWith(suf));
-    if (q) return q.symbol;
+  return candidatos(busqueda)[0] || null;
+}
+
+// B-110: símbolos a probar, en orden. Primero los que la búsqueda ya da en bolsas en euros; si solo hay
+// otras bolsas (p. ej. IWDA.L, en dólares), el mismo símbolo en bolsas europeas (IWDA.AS…) y, al final,
+// Stuttgart. Quien llama
+// comprueba en el gráfico que la moneda es EUR.
+export function candidatos(busqueda) {
+  const quotes = cotizables(busqueda);
+  const salida = [];
+  for (const suf of BOLSAS_EUR) for (const q of quotes) if (q.symbol.endsWith(suf)) salida.push(q.symbol);
+  for (const q of quotes) {
+    const raiz = q.symbol.split('.')[0];
+    if (!/^[A-Z0-9]{2,6}$/.test(raiz)) continue;
+    for (const suf of ['.AS', '.DE', '.MI']) salida.push(raiz + suf);
   }
-  return null;
+  // Último recurso: Stuttgart (.SG), que cotiza casi todo en euros aunque con menos volumen.
+  for (const q of quotes) if (q.symbol.endsWith('.SG')) salida.push(q.symbol);
+  return [...new Set(salida)].slice(0, MAX_CANDIDATOS);
 }
 
 // Convierte la respuesta del gráfico en { precio, fecha, moneda, historico }.
@@ -69,22 +87,30 @@ async function pedir(url, ttl) {
   return res.json();
 }
 
-async function simboloDe(id) {
-  if (CRIPTO.test(id)) return `${id}-EUR`;
+async function simbolosDe(id) {
+  if (CRIPTO.test(id)) return [`${id}-EUR`];
   const b = await pedir(`https://query2.finance.yahoo.com/v1/finance/search?q=${id}&quotesCount=8&newsCount=0`, 30 * 24 * HORA);
-  return elegirSimbolo(b);
+  return candidatos(b);
+}
+
+async function grafico(simbolo, desde) {
+  const p1 = Math.floor(Date.parse(desde + 'T00:00:00Z') / 1000);
+  const hoy = Math.floor(Date.now() / 86400000) * 86400; // la caché se renueva cada día para el histórico
+  return leerGrafico(await pedir(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?period1=${p1}&period2=${hoy + 86400}&interval=1d`, HORA));
 }
 
 async function precioDe(id, desde) {
-  const simbolo = await simboloDe(id);
-  if (!simbolo) throw new Error('No encuentro una cotización en euros');
-  const p1 = Math.floor(Date.parse(desde + 'T00:00:00Z') / 1000);
-  const hoy = Math.floor(Date.now() / 86400000) * 86400; // la caché se renueva cada día para el histórico
-  const g = await pedir(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?period1=${p1}&period2=${hoy + 86400}&interval=1d`, HORA);
-  const r = leerGrafico(g);
-  if (!r) throw new Error('Sin datos de cotización');
-  if (r.moneda !== 'EUR') throw new Error(`Cotiza en ${r.moneda}, no en euros`);
-  return { ...r, simbolo };
+  const simbolos = await simbolosDe(id);
+  if (!simbolos.length) throw new Error('No encuentro una cotización en euros');
+  let motivo = 'Sin datos de cotización';
+  for (const simbolo of simbolos) {
+    let r = null;
+    try { r = await grafico(simbolo, desde); } catch { continue; } // ese símbolo no existe en esa bolsa
+    if (!r) continue;
+    if (r.moneda === 'EUR') return { ...r, simbolo };
+    motivo = `Cotiza en ${r.moneda}, no en euros`;
+  }
+  throw new Error(motivo);
 }
 
 export async function precios(url) {

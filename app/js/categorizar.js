@@ -128,6 +128,18 @@ export function categorizar(m, ctx) {
     if (comun && personal && comun.categoria !== personal.categoria) comun = null;
     if (comun) fuentes.push(['comun', [[comun.categoria, 1]], comun.clave === com.clave || comun.clave.length >= 5 ? 0.93 : 0.7]);
   }
+  // B-112: mismo importe que otros meses (alquiler, cuotas, recibos fijos) → misma categoría.
+  const fijo = ctx.fijos?.get(claveFija(com, m.importe));
+  if (fijo) {
+    const meses = [...fijo.values()].reduce((x, y) => x + y.size, 0);
+    if (meses >= 2) fuentes.push(['fijo', [...fijo.entries()].map(([c, ms]) => [c, ms.size / meses]), fijo.size === 1 ? 0.93 : 0.6]);
+  }
+  // B-113: Bizum y transferencias, lo que sueles categorizar con esa persona.
+  const per = com.persona ? ctx.personas?.get(clavePersona(com.persona)) : null;
+  if (per) {
+    const total = [...per.values()].reduce((x, y) => x + y, 0);
+    fuentes.push(['persona', [...per.entries()].map(([c, n]) => [c, n / total]), total >= 3 ? 0.7 : 0.5]);
+  }
   // Código de comercio de la tarjeta (MCC), cuando el banco lo da.
   const porMcc = categoriaMcc(m.mcc);
   if (porMcc && !com.persona) fuentes.push(['mcc', [[porMcc, 1]], 0.8]);
@@ -191,16 +203,34 @@ function combinar(fuentes, ctx, r) {
     fuentes: Object.fromEntries(fuentes.map(([n, d]) => [n, [...d].sort((x, y) => y[1] - x[1])[0][0]])) };
 }
 
-export function historialDe(movimientos) {
-  const h = new Map();
-  for (const m of movimientos) {
-    if (!m.revisado || !m.categoria || !m.comercio || /^(BIZUM|TRANSFERENCIA)/.test(m.comercio)) continue;
-    if (!h.has(m.comercio)) h.set(m.comercio, new Map());
-    const c = h.get(m.comercio);
-    c.set(m.categoria, (c.get(m.categoria) || 0) + 1);
-  }
-  return h;
+// Claves de las fuentes B-112 y B-113 (la persona por sus 2 primeras palabras: el banco a veces corta el nombre).
+export const clavePersona = (persona) => String(persona).split(/\s+/).slice(0, 2).join(' ');
+export const claveFija = (com, importe) => (com.persona ? 'p:' + clavePersona(com.persona) : 'c:' + com.clave) + '|' + importe;
+
+// Lo confirmado que alimenta historial, personas e importes fijos. Se puede ir añadiendo de uno en uno
+// (la medición hacia atrás lo usa así).
+export function memoria() {
+  return { historial: new Map(), personas: new Map(), fijos: new Map() };
 }
+export function recordar(mem, m) {
+  if (!m.revisado || !m.categoria || m.partes?.length) return;
+  const com = normalizarComercio(m.descripcion, m.concepto);
+  const sumar = (mapa, k, cat) => { const c = mapa.get(k) || mapa.set(k, new Map()).get(k); c.set(cat, (c.get(cat) || 0) + 1); };
+  if (m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio)) sumar(mem.historial, m.comercio, m.categoria);
+  if (com.persona) sumar(mem.personas, clavePersona(com.persona), m.categoria);
+  if (m.fecha) {
+    const k = claveFija(com.persona ? com : { clave: m.comercio || com.clave }, m.importe);
+    const c = mem.fijos.get(k) || mem.fijos.set(k, new Map()).get(k);
+    (c.get(m.categoria) || c.set(m.categoria, new Set()).get(m.categoria)).add(m.fecha.slice(0, 7));
+  }
+}
+export function memoriaDe(movimientos) {
+  const mem = memoria();
+  for (const m of movimientos) recordar(mem, m);
+  return mem;
+}
+
+export const historialDe = (movimientos) => memoriaDe(movimientos).historial;
 
 // Aplica el resultado a un movimiento. Solo la confianza alta asigna categoría.
 export function aplicar(m, res) {

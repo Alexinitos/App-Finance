@@ -1,9 +1,9 @@
 // B-028 / B-029: cargos fijos (recurrentes), subidas de precio y gastos inusuales.
 
+import { sumarDias, mediana } from './calculos.js';
+
 const DIA = 86400000;
-const mediana = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
 const masFrecuente = (xs) => { const c = new Map(); for (const x of xs) if (x) c.set(x, (c.get(x) || 0) + 1); return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; };
-const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * DIA).toISOString().slice(0, 10);
 
 const PERIODOS = [['semanal', 7, 2], ['mensual', 30.4, 6], ['bimestral', 61, 8], ['trimestral', 91, 10], ['anual', 365, 20]];
 

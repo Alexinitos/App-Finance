@@ -2,9 +2,8 @@
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
 import { resumenSemana, rachaSemanas, ultimoLunes } from '../analisis.js';
+import { sumarDias } from '../calculos.js';
 import { h, poner, icono, eurosRedondo, euros, hoyISO, nombreDia, mapaCategorias, barras, plural } from '../ui.js';
-
-const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 
 export async function pintar(raiz, [lunesParam] = []) {
   const hoy = hoyISO();

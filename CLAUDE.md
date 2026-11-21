@@ -16,7 +16,8 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - `app/` es lo único publicado. `index.html` + `estilos.css` + módulos ES en `app/js/`; cada pantalla en `app/js/pantallas/` y se carga al entrar en ella.
 - Datos: `db.js` (IndexedDB, esquema 5 con `operaciones` y `precios`, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
 - Importación: `xlsx.js` + `zip.js` y `csv.js` (sin librerías) → perfiles de banco en `perfiles/` (Ibercaja .xlsx, Trade Republic .csv sin saldo: se calcula) → `saldos.js` → `importar.js`. Nombres de banco en `bancos.js`.
-- Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas fijas y luego mezcla de fuentes con probabilidad) con `biblioteca.js` (marcas comunes), la biblioteca personal del Excel y `modelo.js` (bayesiano ingenuo que se reentrena con lo confirmado); `clasificador.js` conecta con la base de datos y guarda el aprendizaje (acierto por fuente y umbral para el 95 %).
+- Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas fijas y luego mezcla de fuentes con probabilidad) con `biblioteca.js` (marcas comunes), la biblioteca personal del Excel y `modelo.js` (bayesiano ingenuo que se reentrena con lo confirmado); `clasificador.js` conecta con la base de datos y guarda el aprendizaje (acierto por fuente y umbral para el 95 %); `medir.js` mide el acierto hacia atrás con lo confirmado. Fuentes con evidencia: tu Excel, historial, marcas comunes, MCC, importe fijo, persona (Bizum y transferencias) y modelo.
+- Pagos con Apple Pay: `apuntes.js` (apunte provisional desde `#/apunte?…` de un atajo del iPhone y casado al importar; pantalla pendiente de diseño, enlace sin activar).
 - Gastos compartidos y devoluciones: `compartidos.js` (tu parte, te deben, Bizum recibido ↔ gasto reciente).
 - Cálculos puros: `calculos.js`, `analisis.js`, `decidir.js` (gastar al día, fin de mes, avisos, colchón, ahorro real, mismo mes), `recurrentes.js`, `patrimonio.js`, `inversiones.js` (posiciones, TIR, evolución, proyección), `ia.js`.
 - Precios: `worker/index.js` (Worker de Cloudflare, solo `/api/precios`; fuente pública con caché) y `precios.js` en la app (como mucho 1 vez por hora; sin conexión, lo guardado).
@@ -55,7 +56,8 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 ## Preguntas abiertas
 - Workers Builds: cada push a `main` lanza 2 o 3 builds; uno publica bien y los demás fallan (desde la v0.7, no bloquea). Para quitar el aviso rojo hace falta el registro de un build fallido y los ajustes de Builds en Cloudflare.
 - Natixis: qué producto es y qué fichero permite descargar.
-- Medir el acierto de la categorización (B-016) cuando estén revisados agosto a octubre.
+- Comprobar el acierto real de la categorización (B-016) en Ajustes › Aprendizaje cuando estén revisados agosto a octubre.
+- Pendiente de diseño: simplificación de pantallas (B-121), marca de movimientos provisionales y pasos del atajo (B-119), aviso de qué falta por importar (B-117), pegar movimientos (B-118).
 
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".

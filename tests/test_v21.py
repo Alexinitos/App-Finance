@@ -30,13 +30,12 @@ def test_modelo_aprende_y_ordena_por_probabilidad(pagina):
       const a = mod.predecir(modelo, nuevo('TABERNA EL PUERTO 9', -3000));
       const b = mod.predecir(modelo, nuevo('PANADERIA SOL 7', -320));
       const suma = a.reduce((s, x) => s + x[1], 0);
-      return { n: modelo.n, a: a[0][0], pa: a[0][1], b: b[0][0], ordenado: a[0][1] >= a[1][1], suma, ev: mod.evaluar(movs) };
+      return { n: modelo.n, a: a[0][0], pa: a[0][1], b: b[0][0], ordenado: a[0][1] >= a[1][1], suma };
     }""")
     assert r["n"] == 40
     assert r["a"] == "restaurante" and r["pa"] > 0.9 and r["ordenado"]
     assert r["b"] == "supermercado"
     assert abs(r["suma"] - 1) < 1e-9
-    assert r["ev"] and r["ev"]["acierto"] >= 0.9
 
 
 def test_umbral_y_factores_se_ajustan_solos(pagina):

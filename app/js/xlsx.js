@@ -9,11 +9,6 @@ const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const NS_PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
 // Primera hoja como matriz de filas.
-export async function leerXlsx(buffer) {
-  const libro = await abrirLibro(buffer);
-  return libro.leer(libro.hojas[0]);
-}
-
 // Libro con varias hojas: { hojas: [nombres], leer(nombre) → filas }.
 export async function abrirLibro(buffer) {
   const zip = await leerZip(buffer);
