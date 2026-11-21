@@ -56,14 +56,3 @@ export function predecir(modelo, m, alfa = 0.5) {
   const suma = ex.reduce((s, x) => s + x[1], 0);
   return ex.map(([c, v]) => [c, v / suma]).sort((a, b) => b[1] - a[1]);
 }
-
-// Validación por fechas: entrena con el 80 % más antiguo y mide el acierto en el 20 % más reciente.
-export function evaluar(movs) {
-  const conf = movs.filter((m) => m.revisado && m.categoria && !m.partes?.length).sort((a, b) => (a.fecha > b.fecha ? 1 : -1));
-  if (conf.length < 30) return null;
-  const corte = Math.floor(conf.length * 0.8);
-  const modelo = entrenar(conf.slice(0, corte));
-  const prueba = conf.slice(corte);
-  const aciertos = prueba.filter((m) => predecir(modelo, m)[0]?.[0] === m.categoria).length;
-  return { acierto: aciertos / prueba.length, n: prueba.length };
-}

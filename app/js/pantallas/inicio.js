@@ -2,7 +2,7 @@
 // accesos (por revisar, te deben, importar) y anillos por categoría. Los avisos, solo cuando los hay.
 import * as db from '../db.js';
 import { categorias } from '../clasificador.js';
-import { totales, rangoMes, rangoSemana, diasDelMes, estadoRutina, aviso, presupuestoEfectivo } from '../calculos.js';
+import { totales, rangoMes, rangoSemana, diasDelMes, estadoRutina, aviso, presupuestoEfectivo, sumarDias as masDias } from '../calculos.js';
 import { necesitaCopia } from '../copia.js';
 import { hayEjemplo, borrarEjemplo } from '../ejemplo.js';
 import { resumenSemana, ultimoLunes } from '../analisis.js';
@@ -17,8 +17,6 @@ const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', '
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const FREC = { semana: 'cada', quincena: 'cada 2 semanas,', mes: 'cada mes,' };
 const SIGUE = 'M9 5.5 15.5 12 9 18.5';
-
-const masDias = (f, n) => new Date(Date.parse(f + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 
 export async function pintar(raiz) {
   const hoy = hoyISO();

@@ -1,5 +1,5 @@
 // v0.6 Insights: cálculos puros (sin DOM) para la pestaña Análisis.
-import { totales, rangoMes, mesRelativo, diasDelMes } from './calculos.js';
+import { totales, rangoMes, mesRelativo, diasDelMes, sumarDias } from './calculos.js';
 
 const anual = { semanal: 52, mensual: 12, bimestral: 6, trimestral: 4, anual: 1 };
 
@@ -101,8 +101,6 @@ export function topComercios(movs, desde, hasta, n = 5) {
 }
 
 // B-081: resumen semanal (lunes a domingo). No inventa nada: si la semana no tiene movimientos, vacia = true.
-const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
-
 export function resumenSemana(movs, tipos, lunes, presupuestoMensual = 0) {
   const domingo = sumarDias(lunes, 6);
   const t = totales(movs, tipos, lunes, domingo);
