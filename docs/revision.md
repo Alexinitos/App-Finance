@@ -87,3 +87,10 @@ Arreglos hechos en la revisión:
 - Barrido de 29 pantallas a 320, 390 y 1.280 px, claro y oscuro, también con datos de Trade Republic: sin errores ni desbordes (corregido un desborde de las baldosas de Análisis a 320 px).
 - Sin conexión: 60 ficheros en caché (`finanzas-v2.2.0`), incluida la letra.
 - Publicación pendiente: Workers Builds falla desde el último commit de la v2.1 (33157ea, que solo cambiaba CLAUDE.md), incluso sin el Worker de precios. `main` tiene la v2.2 pero la web sigue en la v2.1.0. El Worker queda en `worker/`, desactivado, hasta ver el registro del build. Sin precios, la cartera se valora con el precio de la última compra y lo indica.
+
+# Revisión v2.2.1 (21-11-2026) — precios de la cartera en la web
+- B-109: Worker de `/api/precios` activado (`"main": "worker/index.js"` y `"binding": "ASSETS"` en `wrangler.jsonc`). `wrangler deploy --dry-run` lo valida y `wrangler dev` sirve los ficheros con las cabeceras de `_headers` y atiende `/api/precios`. B-080 descartado (usuario).
+- 97 pruebas en verde (+2 en `test_v221.py`: configuración y enrutado del Worker), incluida la de rendimiento: arranque 346 ms (≤ 400) · Análisis 435 ms (≤ 500).
+- Barrido de 16 pantallas con datos de ejemplo a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.2.1`).
+- Hallazgo: «Workers Builds» no bloqueaba la publicación. Cada push a `main` lanza 2 o 3 builds; uno sale bien (es el que publica) y los demás fallan, igual desde la v0.7. La web ya servía la v2.2.0. El aviso rojo sale del build sobrante; falta su registro para quitarlo.
