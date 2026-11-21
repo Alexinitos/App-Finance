@@ -6,13 +6,32 @@ import { h, plural, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, map
 
 export async function pintar(raiz) {
   const zona = h('div', { class: 'zona' });
-  const entrada = h('input', { type: 'file', accept: '.xlsx,.xlsm,.csv', class: 'oculto', id: 'fichero',
-    onchange: (e) => e.target.files[0] && previsualizar(e.target.files[0]) });
+  // B-116: varios ficheros a la vez (elegidos o arrastrados): se previsualizan e importan uno tras otro.
+  let cola = [];
+  let total = 0;
+  let algoPorRevisar = false;
+  const empezar = (ficheros) => {
+    cola = [...ficheros].filter((f) => /\.(xlsx|xlsm|csv)$/i.test(f.name));
+    total = cola.length;
+    algoPorRevisar = false;
+    if (cola.length) previsualizar(cola.shift());
+  };
+  const posicion = () => (total > 1 ? ` · ${total - cola.length} de ${total}` : '');
+  // Siguiente fichero de la cola, o fin: a Revisar si algo quedó pendiente.
+  const seguir = (fin) => {
+    entrada.value = '';
+    if (cola.length) previsualizar(cola.shift());
+    else fin();
+  };
+  const entrada = h('input', { type: 'file', accept: '.xlsx,.xlsm,.csv', multiple: true, class: 'oculto', id: 'fichero',
+    onchange: (e) => empezar(e.target.files) });
+  raiz.addEventListener('dragover', (e) => e.preventDefault());
+  raiz.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer?.files?.length) empezar(e.dataTransfer.files); });
 
   async function inicio() {
     const lotes = (await db.todos('lotes')).sort((a, b) => (b.creado > a.creado ? 1 : -1));
     poner(zona,
-      h('label', { for: 'fichero', class: 'boton' }, 'Elegir extracto'),
+      h('label', { for: 'fichero', class: 'boton' }, 'Elegir extractos'),
       h('p', { class: 'pie' }, 'Extracto de Ibercaja (.xlsx), exportación de Trade Republic (.csv) o tu Excel con la hoja Base de Mapeo'),
       lotes.length ? h('div', { class: 'dia' }, 'Importaciones') : null,
       lotes.length ? h('div', { class: 'lista' }, lotes.map((l) => h('div', { class: 'fila' },
@@ -29,12 +48,14 @@ export async function pintar(raiz) {
     try {
       lectura = await leerFichero(fichero.name, await fichero.arrayBuffer());
     } catch (err) {
-      poner(zona, h('p', { class: 'aviso', role: 'alert' }, icono(ICONOS.aviso), err.message),
-        h('label', { for: 'fichero', class: 'boton sec' }, 'Elegir otro fichero'));
+      poner(zona, h('p', { class: 'aviso', role: 'alert' }, icono(ICONOS.aviso), total > 1 ? `${fichero.name}: ${err.message}` : err.message),
+        cola.length ? h('button', { type: 'button', class: 'boton', onclick: () => seguir(inicio) }, 'Siguiente fichero')
+          : h('label', { for: 'fichero', class: 'boton sec' }, 'Elegir otro fichero'));
       entrada.value = '';
       return;
     }
     if (lectura.tipo === 'biblioteca') return previsualizarBiblioteca(fichero, lectura);
+    const fin = () => (total > 1 && algoPorRevisar ? (location.hash = '#/revisar') : inicio());
     const clas = await clasificar(lectura, async (id) => !!(await db.obtener('movimientos', id)));
     const repetidos = clas.repetidos;
     const nuevos = await categorizarNuevos(clas.nuevos);
@@ -57,10 +78,11 @@ export async function pintar(raiz) {
         if (lectura.sinSaldo) await recalcularSaldos(lectura.banco);
         await db.guardar('ajustes', { clave: 'ultimaImportacion', valor: hoyISO() });
         avisar(`${plural(nuevos.length, 'movimiento importado', 'movimientos importados')}`, { accion: 'Deshacer', duracion: 7000, alPulsar: async () => { await db.deshacerLote(idLote); if (lectura.sinSaldo) await recalcularSaldos(lectura.banco); location.hash = '#/importar'; } });
-        location.hash = porRevisar ? '#/revisar' : '#/movimientos';
+        algoPorRevisar ||= porRevisar > 0;
+        seguir(() => { location.hash = algoPorRevisar ? '#/revisar' : '#/movimientos'; });
       } }, nuevos.length ? `Importar ${plural(nuevos.length, 'movimiento')}` : 'Nada nuevo que importar');
     poner(zona,
-      h('section', { class: 'tarjeta' }, h('h2', {}, lectura.nombrePerfil), h('p', { class: 'sec' }, fichero.name), estadoSaldo,
+      h('section', { class: 'tarjeta' }, h('h2', {}, lectura.nombrePerfil), h('p', { class: 'sec' }, fichero.name + posicion()), estadoSaldo,
         clas.operaciones.length ? h('p', { class: 'sec', id: 'n-operaciones' }, `${plural(clas.operaciones.length, 'operación de inversión', 'operaciones de inversión')} en ${new Set(clas.operaciones.map((o) => o.isin)).size} activos`) : null,
         lectura.errores.length ? h('p', { class: 'aviso' }, icono(ICONOS.aviso), `${lectura.errores.length} filas sin leer`) : null),
       h('div', { class: 'cifras' },
@@ -69,7 +91,7 @@ export async function pintar(raiz) {
         h('div', {}, h('b', { class: 'n-revisar' }, porRevisar), h('span', {}, 'por revisar'))),
       confirmar,
       nuevos.length ? h('div', { class: 'lista' }, nuevos.slice(-8).reverse().map((m) => filaMovimiento(m, cats, { enlace: false }))) : null,
-      h('button', { type: 'button', class: 'enlace', onclick: () => { entrada.value = ''; inicio(); } }, 'Cancelar'),
+      h('button', { type: 'button', class: 'enlace', onclick: () => seguir(fin) }, cola.length ? 'Saltar este fichero' : 'Cancelar'),
     );
   }
 
@@ -77,16 +99,17 @@ export async function pintar(raiz) {
     const boton = h('button', { type: 'button', class: 'boton', onclick: async () => {
       boton.disabled = true;
       const r = await cargarBiblioteca(lectura.entradas);
+      if (cola.length) { avisar(`${r.reglas} comercios en tu biblioteca`); return seguir(inicio); }
       poner(zona, h('p', { class: 'ok' }, icono(ICONOS.ok), `${r.reglas} comercios en tu biblioteca`),
         h('p', { class: 'sec' }, plural(r.recategorizados, 'movimiento actualizado', 'movimientos actualizados')),
         h('a', { class: 'boton', href: '#/revisar' }, 'Revisar pendientes'));
     } }, `Añadir ${lectura.entradas.length} comercios`);
     poner(zona,
-      h('section', { class: 'tarjeta' }, h('h2', {}, 'Biblioteca de categorías'), h('p', { class: 'sec' }, fichero.name),
+      h('section', { class: 'tarjeta' }, h('h2', {}, 'Biblioteca de categorías'), h('p', { class: 'sec' }, fichero.name + posicion()),
         h('p', { class: 'sec' }, `${lectura.omitidas} filas omitidas (Bizum, transferencias, nóminas)`)),
       h('div', { class: 'cifras' }, h('div', {}, h('b', { class: 'n-biblioteca' }, lectura.entradas.length), h('span', {}, 'comercios'))),
       boton,
-      h('button', { type: 'button', class: 'enlace', onclick: () => { entrada.value = ''; inicio(); } }, 'Cancelar'));
+      h('button', { type: 'button', class: 'enlace', onclick: () => seguir(inicio) }, cola.length ? 'Saltar este fichero' : 'Cancelar'));
   }
 
   poner(raiz, h('h1', {}, 'Importar'), entrada, zona);

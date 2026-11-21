@@ -96,3 +96,30 @@ def test_ajustes_muestra_el_acierto_medido(pagina):
     expect(pagina.locator("#acierto-medido")).to_have_text("100 %")
     expect(pagina.locator("#cobertura")).to_contain_text("%")
     assert not pagina.errores
+
+
+def test_importar_varios_ficheros_a_la_vez(pagina):
+    """B-116: Ibercaja y Trade Republic juntos: se previsualizan e importan uno tras otro; un fichero raro no corta la cola."""
+    from ficheros import ibercaja_excel
+    from test_v22_datos import CSV
+    pagina.evaluate("async () => (await import('/js/clasificador.js')).sembrarCategorias()")
+    ir_a(pagina, "importar")
+    pagina.set_input_files("#fichero", files=[
+        {"name": "extracto.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": ibercaja_excel()},
+        {"name": "raro.csv", "mimeType": "text/csv", "buffer": b"a,b\n1,2\n"},
+        {"name": "Exportacion.csv", "mimeType": "text/csv", "buffer": CSV.encode()},
+    ])
+    expect(pagina.get_by_text("extracto.xlsx · 1 de 3")).to_be_visible()
+    pagina.get_by_role("button", name="Importar").click()
+    expect(pagina.get_by_text("raro.csv: No reconozco este CSV")).to_be_visible()
+    pagina.get_by_role("button", name="Siguiente fichero").click()
+    expect(pagina.get_by_text("Exportacion.csv · 3 de 3")).to_be_visible()
+    pagina.get_by_role("button", name="Importar 8 movimientos").click()
+    pagina.wait_for_url(lambda u: u.endswith('#/revisar') or u.endswith('#/movimientos'))
+    r = pagina.evaluate("""async () => {
+      const db = await import('/js/db.js');
+      const ms = await db.todos('movimientos');
+      return { bancos: [...new Set(ms.map((m) => m.banco))].sort(), lotes: (await db.todos('lotes')).length };
+    }""")
+    assert r == {"bancos": ["ibercaja", "traderepublic"], "lotes": 2}
+    assert not pagina.errores
