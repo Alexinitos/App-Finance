@@ -3,6 +3,10 @@ import json
 import pathlib
 import subprocess
 
+from playwright.sync_api import expect
+
+from conftest import ir_a
+
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -42,3 +46,53 @@ def test_precios_prueba_otras_bolsas_si_solo_hay_dolares():
     assert r["r"]["errores"]["IE00TEST0003"] == "Cotiza en USD, no en euros"
     assert r["cand"] == ["XALL.AS", "XALL.DE", "XALL.MI", "IE00TEST0002.SG"]
     assert r["soloIds"]
+
+
+APPJS = RAIZ / "app" / "js"
+DATOS = RAIZ / "tests" / "js" / "datos_categorizacion.mjs"
+
+
+def test_medir_hacia_atras_y_pistas_nuevas():
+    """B-111 a B-114: la medición recorre lo confirmado como si fuera nuevo; importe fijo y persona suben lo asignado."""
+    guion = """
+    const [js, datos] = process.argv.slice(1);
+    const { generar } = await import(datos);
+    const { normalizarComercio } = await import(js + '/comercios.js');
+    const md = await import(js + '/medir.js');
+    const k = await import(js + '/categorizar.js');
+    const mod = await import(js + '/modelo.js');
+    const movs = generar().map((m) => ({ ...m, comercio: normalizarComercio(m.descripcion, m.concepto).clave }));
+    const r = md.medir(movs);
+    const pocos = md.medir(movs.slice(0, 29));
+    // Persona con categorías mezcladas: propone, pero no asigna sola.
+    const mezcla = movs.filter((m) => /JUAN PEREZ/.test(m.descripcion)).map((m, i) => ({ ...m, categoria: i % 2 ? 'bar' : 'restaurante', importe: -1000 - i }));
+    const mem = k.memoriaDe(mezcla);
+    const nuevo = { fecha: '2026-11-02', importe: -999, concepto: 'IBERCAJA PAY', descripcion: 'BIZUM CARGO BENEF: JUAN PEREZ' };
+    const dudoso = k.categorizar(nuevo, { reglas: [], ...mem });
+    // Alquiler: mismo importe a la misma persona en meses distintos → asigna solo.
+    const alq = k.categorizar({ fecha: '2026-11-01', importe: -75000, concepto: 'TRANSFERENCIA', descripcion: 'NOVIEMBRE BENEF: MARTA RUIZ SOLER' }, { reglas: [], ...k.memoriaDe(movs) });
+    console.log(JSON.stringify({ n: r.n, cob: r.cobertura, ac: r.acierto, fuentes: Object.keys(r.porFuente), pocos,
+      dudoso: [dudoso.confianza, dudoso.motivo], alq: [alq.categoria, alq.confianza, alq.motivo],
+      trozos: mod.rasgos({ descripcion: 'MERCADON ZARAGOZA', concepto: 'COMPRA TARJETA', importe: -100 }).filter((x) => x.startsWith('g:')) }));
+    """
+    r = node(guion, APPJS, DATOS)
+    assert r["n"] == 392 and r["pocos"] is None
+    assert r["cob"] >= 0.9 and r["ac"] >= 0.95
+    assert {"fijo", "persona", "historial"} <= set(r["fuentes"])
+    assert r["dudoso"][0] != "alta" and r["dudoso"][1] == "persona"
+    assert r["alq"] == ["alquiler", "alta", "fijo"]
+    assert r["trozos"] == ["g:MER", "g:ERC", "g:RCA", "g:CAD", "g:ADO", "g:DON"]
+
+
+def test_ajustes_muestra_el_acierto_medido(pagina):
+    """B-111: Ajustes › Aprendizaje enseña el acierto y lo asignado solo, medidos en el dispositivo."""
+    movs = node("const { generar } = await import(process.argv[1]); console.log(JSON.stringify(generar()));", DATOS)
+    pagina.evaluate("""async (movs) => {
+      const { normalizarComercio } = await import('/js/comercios.js');
+      const db = await import('/js/db.js');
+      await db.guardar('movimientos', ...movs.map((m) => ({ ...m, comercio: normalizarComercio(m.descripcion, m.concepto).clave })));
+    }""", movs)
+    ir_a(pagina, "ajustes/aprendizaje")
+    expect(pagina.locator("#acierto-medido")).to_have_text("100 %")
+    expect(pagina.locator("#cobertura")).to_contain_text("%")
+    assert not pagina.errores

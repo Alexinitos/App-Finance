@@ -1,8 +1,11 @@
 // Puente entre el motor de categorización y la base de datos.
 import * as db from './db.js';
 import { CATALOGO, conTonos } from './categorias.js';
-import { categorizar, aplicar, historialDe, detectarTitular } from './categorizar.js';
-import { entrenar, evaluar } from './modelo.js';
+import { categorizar, aplicar, memoriaDe, detectarTitular } from './categorizar.js';
+import { entrenar } from './modelo.js';
+import { medir, calcularUmbral } from './medir.js';
+
+export { calcularUmbral };
 
 export async function sembrarCategorias() {
   if ((await db.contar('categorias')) === 0) await db.guardar('categorias', ...CATALOGO);
@@ -25,7 +28,7 @@ export async function contexto(extra = []) {
   const unir = new Map(comercios.filter((c) => c.uneA).map((c) => [c.id, c.uneA]));
   const reglas = await db.todos('reglas');
   const aprendizaje = (await db.obtener('ajustes', 'aprendizaje'))?.valor || null;
-  return { reglas, modelo: modeloDe(movs), aprendizaje, excel: reglas.filter((x) => x.origen === 'excel'), historial: historialDe(movs), titular, alias, unir };
+  return { reglas, modelo: modeloDe(movs), aprendizaje, excel: reglas.filter((x) => x.origen === 'excel'), ...memoriaDe(movs), titular, alias, unir };
 }
 
 // Categoriza movimientos nuevos antes de guardarlos.
@@ -193,18 +196,6 @@ function modeloDe(movs) {
 }
 
 const MUESTRAS_MAX = 400;
-const OBJETIVO = 0.95;
-
-// Umbral para asignar sola: el menor que, con lo confirmado, acierta al menos el 95 % (mínimo 15 casos).
-export function calcularUmbral(muestras, objetivo = OBJETIVO) {
-  for (let t = 0.6; t <= 0.981; t += 0.02) {
-    const sobre = muestras.filter(([p]) => p >= t);
-    if (sobre.length < 15) break;
-    const ok = sobre.filter(([, a]) => a).length / sobre.length;
-    if (ok >= objetivo) return Math.round(t * 100) / 100;
-  }
-  return 0.85;
-}
 
 // Registra lo que confirmas: qué fuente acertó y con qué probabilidad venía la propuesta.
 export async function aprender(movs, categoria) {
@@ -237,8 +228,9 @@ export async function consolidarImplicitos(hoy = new Date().toISOString().slice(
 
 export async function estadoAprendizaje() {
   const ap = (await db.obtener('ajustes', 'aprendizaje'))?.valor || { fuentes: {}, muestras: [], umbral: 0.85 };
+  const ctx = await contexto();
   const movs = await db.todos('movimientos');
-  return { ...ap, evaluacion: evaluar(movs), entrenados: modeloDe(movs).n };
+  return { ...ap, medida: medir(movs, { excel: ctx.excel, titular: ctx.titular, alias: ctx.alias, unir: ctx.unir, aprendizaje: ap }), entrenados: ctx.modelo.n };
 }
 
 // Enlaza un ingreso con el gasto que devuelve y marca el gasto como compartido.
