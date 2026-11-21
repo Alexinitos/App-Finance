@@ -1,6 +1,7 @@
 // B-007: elegir fichero, vista previa, confirmar y deshacer lotes.
 import * as db from '../db.js';
 import { leerFichero, clasificar, recalcularSaldos, NOMBRES_BANCO } from '../importar.js';
+import { casar } from '../apuntes.js';
 import { categorizarNuevos, cargarBiblioteca, categorias } from '../clasificador.js';
 import { h, plural, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias, avisar, euros } from '../ui.js';
 
@@ -58,7 +59,8 @@ export async function pintar(raiz) {
     const fin = () => (total > 1 && algoPorRevisar ? (location.hash = '#/revisar') : inicio());
     const clas = await clasificar(lectura, async (id) => !!(await db.obtener('movimientos', id)));
     const repetidos = clas.repetidos;
-    const nuevos = await categorizarNuevos(clas.nuevos);
+    // B-119: los pagos apuntados al momento (Apple Pay) se casan con su movimiento real.
+    const { nuevos, casados } = casar(await categorizarNuevos(clas.nuevos), (await db.todos('movimientos')).filter((m) => m.provisional));
     const porRevisar = nuevos.filter((m) => !m.categoria).length;
     const cats = mapaCategorias(await categorias());
     const yaGuardado = (await db.todos('movimientos')).filter((m) => m.banco === lectura.banco).reduce((s, m) => s + m.importe, 0);
@@ -74,7 +76,7 @@ export async function pintar(raiz) {
         const fechas = nuevos.map((m) => m.fecha).sort();
         const idLote = 'L' + Date.now();
         await db.guardarLote({ id: idLote, creado: new Date().toISOString(), banco: lectura.banco,
-          fichero: fichero.name, n: nuevos.length, desde: fechas[0], hasta: fechas[fechas.length - 1] }, nuevos, clas.operaciones);
+          fichero: fichero.name, n: nuevos.length, desde: fechas[0], hasta: fechas[fechas.length - 1] }, nuevos, clas.operaciones, casados);
         if (lectura.sinSaldo) await recalcularSaldos(lectura.banco);
         await db.guardar('ajustes', { clave: 'ultimaImportacion', valor: hoyISO() });
         avisar(`${plural(nuevos.length, 'movimiento importado', 'movimientos importados')}`, { accion: 'Deshacer', duracion: 7000, alPulsar: async () => { await db.deshacerLote(idLote); if (lectura.sinSaldo) await recalcularSaldos(lectura.banco); location.hash = '#/importar'; } });

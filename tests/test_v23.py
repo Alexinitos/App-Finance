@@ -123,3 +123,55 @@ def test_importar_varios_ficheros_a_la_vez(pagina):
     }""")
     assert r == {"bancos": ["ibercaja", "traderepublic"], "lotes": 2}
     assert not pagina.errores
+
+
+def test_apunte_desde_el_enlace_del_atajo():
+    """B-119: lee importe, comercio y fecha tal como los da Atajos, en español o en inglés."""
+    guion = """
+    const a = await import(process.argv[1]);
+    const hoy = '2026-11-21';
+    console.log(JSON.stringify({
+      imp: ['12,50 €', '€12.50', '1.234,56 €', '1,234.56', '-3,20', '0', 'x'].map(a.leerImporte),
+      fechas: ['21 nov 2026, 13:05', '2026-11-20T10:00:00', '19/11/2026', ''].map((f) => a.leerFecha(f, hoy)),
+      ap: a.leerApunte('#/apunte?importe=12%2C50%20%E2%82%AC&comercio=Mercadona&fecha=2026-11-20%2013%3A05&tarjeta=Visa', hoy),
+      falta: a.leerApunte('#/apunte?importe=12', hoy),
+    }));
+    """
+    r = node(guion, APPJS / "apuntes.js")
+    assert r["imp"] == [-1250, -1250, -123456, -123456, -320, None, None]
+    assert r["fechas"] == ["2026-11-21", "2026-11-20", "2026-11-19", "2026-11-21"]
+    ap = r["ap"]
+    assert ap["importe"] == -1250 and ap["fecha"] == "2026-11-20" and ap["descripcion"] == "MERCADONA" and ap["provisional"] and ap["banco"] == "provisional"
+    assert ap["id"] == "ap:2026-11-20:13:05:-1250:MERCADONA"
+    assert r["falta"] is None
+
+
+def test_provisional_se_casa_al_importar_y_vuelve_al_deshacer(pagina):
+    """B-119: el provisional único se casa con el real (que hereda tu categoría); con duda se queda; deshacer lo devuelve."""
+    from ficheros import ibercaja_excel
+    pagina.evaluate("""async () => {
+      await (await import('/js/clasificador.js')).sembrarCategorias();
+      const db = await import('/js/db.js');
+      const base = { banco: 'provisional', provisional: true, concepto: 'APPLE PAY', seq: 0 };
+      await db.guardar('movimientos',
+        { ...base, id: 'ap:tel', fecha: '2026-10-27', importe: -2399, descripcion: 'TELEFONIA INVENTADA', categoria: 'telefono', revisado: true },
+        { ...base, id: 'ap:super', fecha: '2026-10-30', importe: -2063, descripcion: 'SUPERMERCADO EJEMPLO', categoria: null, revisado: false });
+    }""")
+    ir_a(pagina, "importar")
+    pagina.set_input_files("#fichero", files=[{"name": "extracto.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": ibercaja_excel()}])
+    pagina.get_by_role("button", name="Importar").click()
+    pagina.wait_for_url(lambda u: u.endswith('#/revisar') or u.endswith('#/movimientos'))
+    estado = """async () => {
+      const db = await import('/js/db.js');
+      const ms = await db.todos('movimientos');
+      const tel = ms.find((m) => m.descripcion === 'TELEFONIA INVENTADA' && m.banco === 'ibercaja');
+      return { prov: ms.filter((m) => m.provisional).map((m) => m.id).sort(), tel: tel ? [tel.categoria, tel.revisado, tel.provisionalDe] : null,
+        lotes: (await db.todos('lotes')).map((l) => l.id) };
+    }"""
+    r = pagina.evaluate(estado)
+    assert r["prov"] == ["ap:super"]  # dos cargos iguales del súper: hay duda y no se toca
+    assert r["tel"] == ["telefono", True, "ap:tel"]
+    pagina.evaluate("async (id) => (await import('/js/db.js')).deshacerLote(id)", r["lotes"][0])
+    r = pagina.evaluate(estado)
+    assert r["prov"] == ["ap:super", "ap:tel"] and r["tel"] is None
+    assert not pagina.errores

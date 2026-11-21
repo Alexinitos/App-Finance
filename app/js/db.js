@@ -106,24 +106,28 @@ export async function borrar(almacen, id) {
   return fin(tx);
 }
 
-// Importación atómica: el lote y sus movimientos se guardan juntos o nada.
-export async function guardarLote(lote, movimientos, operaciones = []) {
-  invalidar('lotes', 'movimientos', 'operaciones');
+// Importación atómica: el lote y sus movimientos se guardan juntos o nada. B-119: los provisionales casados
+// se quitan (con lápida) y se guardan en el lote para devolverlos si se deshace.
+export async function guardarLote(lote, movimientos, operaciones = [], casados = []) {
+  invalidar('lotes', 'movimientos', 'operaciones', 'lapidas');
   const bd = await abrir();
-  const tx = bd.transaction(['lotes', 'movimientos', 'operaciones'], 'readwrite');
-  tx.objectStore('lotes').put(sello(lote));
+  const tx = bd.transaction(['lotes', 'movimientos', 'operaciones', 'lapidas'], 'readwrite');
+  tx.objectStore('lotes').put(sello(casados.length ? { ...lote, casados } : lote));
   for (const m of movimientos) tx.objectStore('movimientos').put(sello({ ...m, lote: lote.id }));
   for (const o of operaciones) tx.objectStore('operaciones').put(sello({ ...o, lote: lote.id }));
+  for (const p of casados) { tx.objectStore('movimientos').delete(p.id); tx.objectStore('lapidas').put(lapida('movimientos', p.id)); }
   return fin(tx);
 }
 
-// Deshacer un lote: borra sus movimientos y el propio lote (dejando lápidas).
+// Deshacer un lote: borra sus movimientos y el propio lote (dejando lápidas) y devuelve los provisionales casados.
 export async function deshacerLote(idLote) {
   invalidar('lotes', 'movimientos', 'operaciones', 'lapidas');
   const bd = await abrir();
   const ids = await prom(bd.transaction('movimientos').objectStore('movimientos').index('lote').getAllKeys(idLote));
   const ops = await prom(bd.transaction('operaciones').objectStore('operaciones').index('lote').getAllKeys(idLote));
+  const lote = await prom(bd.transaction('lotes').objectStore('lotes').get(idLote));
   const tx = bd.transaction(['lotes', 'movimientos', 'operaciones', 'lapidas'], 'readwrite');
+  for (const p of lote?.casados || []) tx.objectStore('movimientos').put(sello(p)); // vuelven los provisionales
   for (const id of ids) { tx.objectStore('movimientos').delete(id); tx.objectStore('lapidas').put(lapida('movimientos', id)); }
   for (const id of ops) { tx.objectStore('operaciones').delete(id); tx.objectStore('lapidas').put(lapida('operaciones', id)); }
   tx.objectStore('lotes').delete(idLote);
