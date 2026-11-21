@@ -1,7 +1,8 @@
 {
   "name": "app-finance",
   "compatibility_date": "2025-09-01",
-  // B-098: el Worker de precios (worker/index.js) está listo pero desactivado: el despliegue con "main" falla en
-  // Workers Builds y falta ver su registro. Para activarlo: añadir "main": "worker/index.js" y "binding": "ASSETS".
-  "assets": { "directory": "./app" }
+  // B-098: el Worker solo atiende /api/precios (worker/precios.js). Los ficheros de app/ se sirven antes;
+  // lo que no es un fichero (como /api/precios) llega al Worker, que lo demás lo pasa a ASSETS.
+  "main": "worker/index.js",
+  "assets": { "directory": "./app", "binding": "ASSETS" }
 }
