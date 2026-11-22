@@ -2,6 +2,8 @@
 
 Solo plan: no se programa nada hasta que lo apruebes. Fuentes al final, con lo que se ha podido verificar y lo que no.
 
+**Estado (22-11-2026):** palancas con la opción C (lista + simulador), elegida por ti. Segunda ronda de investigación en el apartado f, con una propuesta revisada.
+
 ## 0. Qué dicen los marcos de referencia
 
 **CFPB · Escala de bienestar financiero** (verificado en la guía oficial, 2015):
@@ -132,9 +134,71 @@ Para que no parezcan consejos:
 | Salud · evolución | Línea de 6 a 12 meses con el mismo cálculo | S |
 | Salud · pagar a tiempo (más adelante) | Reconocer recibos devueltos y descubiertos si aparecen en tus extractos | S |
 
+## f) Segunda ronda: ¿es el mejor indicador? ¿se puede mejorar?
+
+**Lo que dicen las fuentes nuevas (verificado):**
+- **FCA (regulador británico), *Financial Lives 2024*.** Una persona tiene **baja resiliencia financiera** si cumple al menos uno de estos criterios:
+  - está en dificultades por **no pagar recibos o créditos en 3 o más de los últimos 6 meses**;
+  - va **muy cargada** con sus compromisos;
+  - tiene **muy pocos ahorros**.
+  - También mide quién **no podría cubrir una semana** de gastos si perdiera su ingreso principal, y quién **no llegaría a 3 meses** (el «colchón limitado»).
+- **Reserva Federal, encuesta SHED 2025.** Mide si podrías pagar un **imprevisto de 400 $** solo con efectivo o equivalente, y si podrías cubrir **3 meses de gastos** con un fondo para imprevistos.
+- **INE, Encuesta de Condiciones de Vida 2025.** Mide la **capacidad para afrontar gastos imprevistos** (no la tiene el 36,4 %) y **llegar a fin de mes con mucha dificultad** (8,5 %).
+
+**Conclusión: no hay un indicador oficial calculado con extractos.** El CFPB, el FinHealth Score, la FCA, la Reserva Federal y el INE miden con encuestas: lo que la persona responde. Así que no hay un «mejor» indicador que copiar. Lo más sólido es un indicador **con pocos componentes**, cada uno con un **umbral sacado de una fuente oficial** y explicado tras ⓘ. Encaja con lo propuesto, con estas mejoras:
+
+1. **Añadir «meses en rojo»** (criterio de la FCA): meses de los últimos 6 en que gastaste más de lo que ingresaste.
+   - Bien: 0–1.
+   - Atención: 2.
+   - Mal: 3 o más.
+   - Pasa a ser la mitad del componente Gastar: un mes malo pesa menos que una racha.
+2. **Añadir «días en descubierto»**, que se puede medir porque Ibercaja da el saldo.
+   - Son los días con saldo por debajo de 0 en los últimos 6 meses.
+   - Es lo más parecido a «pagar a tiempo» que permiten los extractos.
+   - Sin días en descubierto, nada; con días, resta del componente Gastar.
+3. **Colchón con 3 marcas de fuentes oficiales:**
+   - < 1 semana: mal grave (FCA);
+   - < 3 meses: atención (FCA, Reserva Federal, Finanzas para todos);
+   - ≥ 6 meses: máximo (Finanzas para todos).
+   - Si tus ingresos varían mucho (desviación de más del 20 % entre meses), el objetivo pasa de 3 a 6 meses. Finanzas para todos dice que el colchón «depende de las circunstancias personales».
+4. **Una alerta aparte del número: «resiliencia baja».** Salta si se cumple cualquiera de los criterios de la FCA que se pueden medir:
+   - colchón de menos de una semana;
+   - 3 o más meses en rojo de 6;
+   - fijos más deudas por encima del 70 % de los ingresos.
+   - Se muestra como un aviso, no se mezcla en la media, para que un número alto no tape una situación frágil.
+5. **Menos peso a lo que no se mide bien.**
+   - Planificar baja a 5 y Deuda queda en 10, solo si está marcada.
+   - El peso que sobra va a Gastar (30) y Colchón (30).
+6. **Evitar contar dos veces lo mismo.** Peso de los fijos y Gastar están muy relacionados. Propongo dejar Fijos en 10 y medirlo frente a los ingresos sin el ahorro.
+7. **Opcional, a tu elección:** un cuestionario de 5 preguntas, como la versión corta del CFPB, para la parte que los datos no ven (sensación de control y libertad).
+   - Habría que traducirlo y no estaría validado en español; no lo recomiendo de entrada.
+
+**Propuesta revisada:**
+
+| Componente | Peso | Umbrales (bien / atención / mal) | Fuente del umbral |
+|---|---|---|---|
+| Gastar: tasa de ahorro (½) + meses en rojo y descubierto (½) | 30 | ≥ 10 % y 0–1 meses en rojo / 0–10 % o 2 / < 0 % o ≥ 3 | FCA (3 de 6 meses) |
+| Colchón | 30 | ≥ 3 meses (6 si ingresos irregulares) / 1 semana – 3 meses / < 1 semana | FCA, Reserva Federal, Finanzas para todos |
+| Ahorro a largo plazo | 15 | ≥ 10 % / 1–10 % / 0 % | sin fuente oficial: umbral propio, se dice tras ⓘ |
+| Peso de los fijos | 10 | ≤ 50 % / 50–70 % / > 70 % | sin fuente oficial (la 50/30/20 no está verificada) |
+| Deuda (si está marcada) | 10 | ≤ 30 % / 30–40 % / > 40 % | Finanzas para todos (40 %) |
+| Planificar | 5 | presupuesto y 3 de 3 meses dentro / 1–2 / sin presupuesto | sin fuente oficial |
+| **Alerta «resiliencia baja»** | — | cualquiera de los 3 criterios de la FCA que se pueden medir | FCA |
+
+**Cómo saber si funciona:**
+- Comprobarlo con 3 perfiles inventados (holgado, justo y frágil), que deben salir en bien, atención y mal.
+- Contigo: ver si el número sube y baja cuando tú notas que te va mejor o peor. Para eso está la evolución mensual.
+
+**Ticket nuevo:** meses en rojo, días en descubierto y alerta de resiliencia (S), dentro de «Salud · cálculo».
+
 ## Fuentes
 - CFPB, *Measuring financial well-being: A guide to using the CFPB Financial Well-Being Scale* (diciembre de 2015): https://files.consumerfinance.gov/f/201512_cfpb_financial-well-being-user-guide-scale.pdf. Verificados: 10 preguntas y versión de 5, puntuación de 0 a 100, 4 elementos, sin cortes de «bueno» o «malo».
 - CFPB, página de la escala: https://www.consumerfinance.gov/data-research/research-reports/financial-well-being-scale/
 - Finanzas para todos (Banco de España y CNMV), «¿Cómo gestionar las deudas?»: https://www.finanzasparatodos.es/c-mo-gestionar-mis-deudas. Verificados: fondo de emergencia de 3 a 6 meses de gastos y cuotas de deuda por debajo del 40 % de los ingresos.
 - Finanzas para todos, «Cómo elaborar un presupuesto»: https://www.finanzasparatodos.es/como-elaborar-un-presupuesto («págate a ti mismo y ahorra»).
 - Financial Health Network, FinHealth Score: https://finhealthnetwork.org/score/. **No verificado** (la web devuelve un desafío anti-bots a las lecturas automáticas).
+- FCA, *Financial Lives 2024: key findings* (mayo de 2024): https://www.fca.org.uk/publication/financial-lives/financial-lives-survey-2024-key-findings.pdf. Verificados: la definición de baja resiliencia (pagos atrasados en 3 o más de 6 meses, muy cargado por compromisos, muy pocos ahorros), el 9 % que no cubriría una semana de gastos y el 42 % que no llegaría a 3 meses.
+- Reserva Federal, *Economic Well-Being of U.S. Households in 2025*, resumen: https://www.federalreserve.gov/publications/2026-economic-well-being-of-us-households-in-2025-executive-summary.htm. Verificados: el imprevisto de 400 $ «con efectivo o equivalente» (63 %) y el colchón de 3 meses.
+- INE, Encuesta de Condiciones de Vida 2025, nota de prensa: https://www.ine.es/dyngs/Prensa/ECV2025.htm. Verificados: el 36,4 % sin capacidad para afrontar gastos imprevistos y el 8,5 % que llega a fin de mes con mucha dificultad.
+- OCDE y Banco de España: sus páginas no se pudieron leer desde aquí (la de la OCDE devuelve 403 y la del Banco de España redirige a otro dominio).
+
