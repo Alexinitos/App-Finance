@@ -94,9 +94,19 @@ export async function pintar(raiz) {
   const ojo = h('button', { type: 'button', class: 'boton-redondo', 'aria-label': importesOcultos() ? 'Mostrar importes' : 'Ocultar importes', 'aria-pressed': String(importesOcultos()),
     onclick: async () => { const v = !importesOcultos(); await db.guardar('ajustes', { clave: 'ocultos', valor: v }); setOcultos(v); refrescar(); } },
     icono(importesOcultos() ? 'M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a12.6 12.6 0 0 1-2.6 3.4M6.6 7.6C4.6 9 3.2 10.9 2.5 12c1 2 4.5 6 9.5 6a9.7 9.7 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2' : 'M2.5 12C3.5 10 7 6 12 6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6s-8.5-4-9.5-6ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'));
+  // B-148: píldora «Salud 74 ›» (se rellena justo después de pintar, para no frenar el arranque).
+  const pildoraSalud = h('a', { class: 'pildora-salud', href: '#/salud/inicio', id: 'pildora-salud', hidden: true });
+  import('../saludDatos.js').then((m) => m.resumenSalud()).then((r) => {
+    if (r.sinDatos) return;
+    const punto = h('span', { class: 'sal-punto' });
+    punto.style.background = { bien: 'var(--verde)', atencion: 'var(--c-ocre-t)', mal: 'var(--rojo)' }[r.nivel];
+    poner(pildoraSalud, punto, h('span', { class: 'rot-salud' }, 'Salud '), h('b', { class: 'num' }, String(r.total)), icono('M9.5 6 15.5 12l-6 6'));
+    pildoraSalud.setAttribute('aria-label', `Salud financiera: ${r.total}`);
+    pildoraSalud.hidden = false;
+  }).catch(() => {});
   poner(raiz,
     h('div', { class: 'cab-grande' }, h('span', { class: 'cab-mes' }, MESES_LARGOS[Number(mes.slice(5)) - 1]),
-      h('div', { class: 'acciones' }, ojo,
+      h('div', { class: 'acciones' }, pildoraSalud, ojo,
         h('a', { class: 'boton-redondo', href: '#/ajustes', 'aria-label': 'Ajustes' }, icono('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2.5v3M12 18.5v3M4.2 5.6l2.1 2.1M17.7 16.3l2.1 2.1M2.5 12h3M18.5 12h3M4.2 18.4l2.1-2.1M17.7 7.7l2.1-2.1')))),
     (await hayEjemplo()) ? h('div', { class: 'banda-ejemplo' }, h('span', {}, 'Estás viendo datos de ejemplo'),
       h('button', { type: 'button', class: 'enlace fuerte', onclick: async () => { await borrarEjemplo(); location.hash = '#/importar'; } }, 'Borrar y empezar')) : null,

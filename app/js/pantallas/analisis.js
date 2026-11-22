@@ -11,7 +11,7 @@ import { frenteAMeses, cuandoGastas, tuCesta, comprometido, dietasPorCobrar, mes
 import { cuentas } from '../patrimonio.js';
 import { tonosDe } from '../categorias.js';
 import { NOMBRES_BANCO } from '../bancos.js';
-import { h, poner, icono, eurosRedondo, hoyISO, MESES_LARGOS, chipCat, barraFina, etq, segmentado, plural, nombreDia } from '../ui.js';
+import { h, poner, icono, eurosRedondo, hoyISO, MESES_LARGOS, chipCat, barraFina, etq, segmentado, plural, nombreDia, anillo, refrescar } from '../ui.js';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
@@ -139,7 +139,25 @@ export async function pintar(raiz, [vista = 'mes', ...resto] = []) {
     cuentasMes ? fila('#/movimientos', 'gris', 'M3 10h18L12 4 3 10ZM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18', 'Por cuenta', cuentasMes.map(([b, v]) => `${NOMBRES_BANCO[b] || b} ${eurosRedondo(v)}`).join(' · ')) : null,
     fila('#/analisis/todos', 'gris', 'M4 6h16M4 12h16M4 18h16', 'Todo junto', 'La página completa de análisis'));
 
-  poner(raiz, cab, seg, fin, frente, ahorro, atencion, etq('Todos los análisis'), todos);
+  // B-148: tarjeta de salud financiera (se rellena justo después de pintar, para no frenar la pantalla).
+  const tarjetaSalud = h('a', { class: 't tarjeta-salud', href: '#/salud/analisis', id: 'tarjeta-salud', hidden: true });
+  import('../saludDatos.js').then((m) => m.resumenSalud(hoy)).then((r) => {
+    const color = { bien: 'var(--verde)', atencion: 'var(--c-ocre-t)', mal: 'var(--rojo)' };
+    const nombre = { bien: 'Bien', atencion: 'Atención', mal: 'Mal' };
+    const mesAntes = MESES_LARGOS[(Number(hoy.slice(5, 7)) + 10) % 12].toLowerCase();
+    if (r.sinDatos) {
+      poner(tarjetaSalud, anillo({ tam: 84, grosor: 9, fraccion: 0, pista: 'var(--pista)', contenido: h('b', {}, '—') }),
+        h('span', { class: 'txt' }, h('span', { class: 'rot' }, 'Tu salud financiera'), h('span', { class: 'sec' }, r.sinDatos)), icono(SIGUE));
+    } else {
+      const nivel = h('b', { class: 'nivel' }, nombre[r.nivel]);
+      poner(tarjetaSalud, anillo({ tam: 84, grosor: 9, fraccion: r.total / 100, color: color[r.nivel], pista: 'var(--pista)', contenido: h('b', { class: 'num' }, String(r.total)) }),
+        h('span', { class: 'txt' }, h('span', { class: 'rot' }, 'Tu salud financiera'), nivel,
+          r.dif == null ? null : h('span', { class: 'sec num' }, r.dif === 0 ? `Igual que en ${mesAntes}` : `${r.dif > 0 ? '▲' : '▼'} ${Math.abs(r.dif)} desde ${mesAntes}`)), icono(SIGUE));
+    }
+    tarjetaSalud.hidden = false;
+  }).catch(() => {});
+
+  poner(raiz, cab, seg, tarjetaSalud, fin, frente, ahorro, atencion, etq('Todos los análisis'), todos);
 }
 
 // Fijos: total al mes, el próximo cargo y la lista (con la marca de suscripción).
@@ -152,7 +170,19 @@ async function pintarFijos(caja) {
   const prox = gastos.filter((r) => r.proxima >= hoy).sort((a, b) => (a.proxima > b.proxima ? 1 : -1))[0];
   const lista = h('div');
   await (await import('./recurrentes.js')).pintar(lista, [], { embebido: true });
-  poner(caja,
+  // B-148: marcar deudas (hoja «Tus deudas») y la marca «deuda» en cada cargo marcado.
+  const sd = await import('../saludDatos.js');
+  const aj = await sd.ajustesSalud();
+  const nDeudas = Object.keys(aj.deudas).length;
+  const marcarDeudas = h('button', { type: 'button', class: 't fila2', id: 'marcar-deudas', onclick: async () => {
+    const { abrirDeudas } = await import('./salud.js');
+    if (await abrirDeudas(await sd.salud())) refrescar();
+  } }, chipCat(tono('gris'), 'M3 6h18v12H3zM3 10h18M7 15h3', 'p'), h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Marcar deudas')),
+    h('span', { class: 'der-sec' }, aj.sinDeudas ? 'Ninguna' : nDeudas ? String(nDeudas) : ''), icono(SIGUE));
+  for (const fila of lista.querySelectorAll('.fila.fijo[data-id]')) {
+    if (aj.deudas[fila.dataset.id]) fila.querySelector('.sub')?.prepend(h('span', { class: 'marca deuda' }, icono('M3 6h18v12H3zM3 10h18'), 'deuda'));
+  }
+  poner(caja, marcarDeudas,
     h('section', { class: 'destacado medio' }, h('span', { class: 'rotulo' }, 'Cargos fijos al mes'),
       h('span', { class: 'cifra num', id: 'fijos-total' }, eurosRedondo(total).replace(/\s?€$/, ''), h('small', {}, ' €')),
       h('span', { class: 'detalle' }, gastos.length ? `${plural(gastos.length, 'cargo')} · ${plural(susc.length, 'suscripción', 'suscripciones')}, ${eurosRedondo(susc.reduce((s, r) => s - mensual(r), 0))}` : 'Aún no hay cargos fijos confirmados')),

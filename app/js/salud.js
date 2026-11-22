@@ -47,10 +47,10 @@ const saldoEn = (c, fecha) => { let v = 0; for (const [f, s] of c.serie || []) {
 export function entradas({ movs, tipos, cuentas = [], recurrentes = [], presupuestoGasto = 0, ajustes = {}, hoy }) {
   const reales = movs.filter((m) => !m.provisional);
   const meses3 = mesesConDatos(reales, hoy, 3);
-  if (meses3.length < 3) return { sinDatos: 'Aún no hay 3 meses para calcularlo' };
+  if (meses3.length < 3) return { sinDatos: 'Aún no hay 3 meses para calcularlo', meses: meses3.length };
   const t3 = meses3.map((m) => totales(reales, tipos, ...rangoMes(m)));
   const ingreso = Math.round(t3.reduce((s, t) => s + t.ingresos, 0) / 3);
-  if (ingreso <= 0) return { sinDatos: 'No hay ingresos en los 3 últimos meses' };
+  if (ingreso <= 0) return { sinDatos: 'No hay ingresos en los 3 últimos meses', meses: 3 };
   const gasto = Math.round(t3.reduce((s, t) => s + t.gastos, 0) / 3);
   // Largo plazo: lo que va a Ahorro e inversión, salvo el fondo de emergencia (eso es colchón).
   const aportacion = Math.round(t3.reduce((s, t) => s + [...t.ahorro].filter(([c]) => c !== 'emergencia').reduce((a, [, v]) => a + v, 0), 0) / 3);
@@ -62,7 +62,8 @@ export function entradas({ movs, tipos, cuentas = [], recurrentes = [], presupue
   const irregular = media6 > 0 && desv / media6 > 0.2;
   const gastoColchon = Math.round(t6.reduce((s, t) => s + t.gastos, 0) / t6.length);
   const efectivo = cuentas.filter((c) => c.tipo !== 'inversion').reduce((s, c) => s + Math.max(0, saldoEn(c, hoy)), 0);
-  const deudas = new Set(ajustes.deudas || []);
+  // ajustes.deudas: { idDelCargoFijo: 'hipoteca' | 'prestamo' | 'tarjeta' } (o una lista de ids, de las pruebas).
+  const deudas = new Set(Array.isArray(ajustes.deudas) ? ajustes.deudas : Object.keys(ajustes.deudas || {}));
   const cargos = recurrentes.filter((r) => r.importe < 0);
   const deuda = ajustes.sinDeudas ? 0 : deudas.size ? cargos.filter((r) => deudas.has(r.id)).reduce((s, r) => s - mensual(r), 0) : null;
   const fijos = cargos.filter((r) => !deudas.has(r.id)).reduce((s, r) => s - mensual(r), 0);
@@ -81,7 +82,7 @@ export const nivelDe = (p) => NIVELES.find(([min]) => p >= min)[1];
 
 // Indicador 0–100 con sus componentes; cada uno con peso, puntos (0–100), estado y la cifra que lo explica.
 export function puntuar(e) {
-  if (!e || e.sinDatos) return { sinDatos: e?.sinDatos || 'Aún no hay 3 meses para calcularlo' };
+  if (!e || e.sinDatos) return { sinDatos: e?.sinDatos || 'Aún no hay 3 meses para calcularlo', meses: e?.meses ?? 0 };
   const comp = [];
   const tasa = (e.ingreso - e.gasto) / e.ingreso;
   const sTasa = tramo(tasa, [[-0.2, 0], [0, 40], [0.1, 100]]);
@@ -126,19 +127,19 @@ export function palancas(e) {
   const objColchon = e.objetivoColchon * e.gastoColchon;
   if (e.gastoColchon > 0 && e.efectivo < objColchon) {
     const falta = objColchon - e.efectivo;
-    salida.push({ id: 'colchon', puntos: prueba({ efectivo: objColchon }), cifra: falta, texto: `Si tu colchón llegara a ${e.objetivoColchon} meses de gastos` });
+    salida.push({ id: 'colchon', puntos: prueba({ efectivo: objColchon }), cifra: falta, texto: `Si tu colchón llegara a ${e.objetivoColchon} meses de gastos`, sim: 'colchon', valor: objColchon });
   }
   if ((e.ingreso - e.gasto) / e.ingreso < 0.1) {
     const menos = e.gasto - Math.round(e.ingreso * 0.9);
-    salida.push({ id: 'gastar', puntos: prueba({ gasto: e.gasto - menos }), cifra: menos, texto: 'Si gastaras esto menos al mes (ahorrarías el 10 % de lo que ingresas)' });
+    salida.push({ id: 'gastar', puntos: prueba({ gasto: e.gasto - menos }), cifra: menos, texto: 'Si gastaras esto menos al mes', sim: 'gasto', valor: e.gasto - menos });
   }
   if (e.aportacion < e.ingreso * 0.1) {
     const mas = Math.round(e.ingreso * 0.1) - e.aportacion;
-    salida.push({ id: 'largo', puntos: prueba({ aportacion: e.aportacion + mas }), cifra: mas, texto: 'Si apartaras esto más al mes para el largo plazo' });
+    salida.push({ id: 'largo', puntos: prueba({ aportacion: e.aportacion + mas }), cifra: mas, texto: 'Si apartaras esto más al mes para el largo plazo', sim: 'ahorro', valor: e.aportacion + mas });
   }
   if (e.fijos > e.ingreso * 0.5) {
     const menos = e.fijos - Math.round(e.ingreso * 0.5);
-    salida.push({ id: 'fijos', puntos: prueba({ fijos: e.fijos - menos }), cifra: menos, texto: 'Si tus fijos bajaran esto al mes (al 50 % de tus ingresos)' });
+    salida.push({ id: 'fijos', puntos: prueba({ fijos: e.fijos - menos }), cifra: menos, texto: 'Si tus fijos bajaran esto al mes', sim: 'fijos', valor: e.fijos - menos });
   }
   if (!e.presupuesto || e.mesesDentro < 3) {
     salida.push({ id: 'planificar', puntos: prueba({ presupuesto: true, mesesDentro: 3 }), cifra: null,
