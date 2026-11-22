@@ -2,7 +2,9 @@
 import * as db from '../db.js';
 import { categorias, confirmarGrupo, preguntarSiempre, categoriasRecientes, enlazarDevolucion, guardarSeparacion } from '../clasificador.js';
 import { sugerirDevolucion } from '../compartidos.js';
-import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria, leerEuros } from '../ui.js';
+import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria, leerEuros, segmentado } from '../ui.js';
+import { NOMBRES_BANCO } from '../bancos.js';
+import { crearSubcategoria } from '../editorCategorias.js';
 
 const MOTIVO = {
   regla: 'Tienes una regla para este comercio', concepto: 'Por el tipo de movimiento del banco', traspaso: 'Transferencia entre tus cuentas',
@@ -180,12 +182,21 @@ export async function pintar(raiz, [idUnico] = []) {
     const chips = alternativas.map(barraCat);
     const extra = h('div', { class: 'opciones-extra' });
     const otra = async () => {
-      const id = await elegirCategoria(visibles, elegida, { titulo: 'Elige categoría', recientes, probables: [...pct.entries()] });
+      const id = await elegirCategoria(visibles, elegida, { titulo: 'Otra categoría', recientes, probables: [...pct.entries()],
+        alCrear: async (nombre) => { const nuevo = await crearSubcategoria(nombre); if (nuevo) { const c = (await categorias()).find((x) => x.id === nuevo); mapa.set(nuevo, c); visibles.push(c); } return nuevo; } });
       if (id) { elegida = id; pintarElegida(); }
     };
-    const selector = h('button', { type: 'button', class: 'pildora', 'aria-label': 'Otra categoría', onclick: otra }, 'Otra…');
+    // B-134: «Otra categoría» como una opción más (busca o crea una nueva).
+    const selector = h('button', { type: 'button', class: 'op-otra', 'aria-label': 'Otra categoría', onclick: otra },
+      icono('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4'), h('span', {}, 'Otra categoría'), icono('M9.5 6 15.5 12l-6 6'));
+    // B-125: dieta de empresa (solo gastos). Sale marcada si con esta cuenta y comercio sueles marcarla.
+    const esGasto = g.movs.every((x) => x.importe < 0);
+    let dieta = g.movs.some((x) => x.dieta) || g.movs.some((x) => x.dietaSugerida);
+    const interruptorDieta = h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: dieta, 'aria-label': 'Dietas empresa', onchange: (e) => { dieta = e.target.checked; } });
+    // B-127: recordar siempre, solo con esta tarjeta o no.
+    let recordarComo = puedeRecordar ? 'siempre' : 'no';
     const botonSeparar = h('button', { type: 'button', class: 'pildora con-icono', onclick: () => separar(g, elegida) }, icono('M6 4v5a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v5M6 20v-4M18 4v4'), 'Separar');
-    const recordar = h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: puedeRecordar, 'aria-label': `Recordar para ${m.nombre}` });
+    const segRecordar = puedeRecordar ? segmentado([['siempre', 'Siempre'], ...(m.banco ? [['cuenta', 'Esta tarjeta']] : []), ['no', 'No']], recordarComo, (v) => { recordarComo = v; }, { etiqueta: 'Recordar', claro: true }) : null;
 
     // Aceptar: pasa al siguiente al momento y guarda en segundo plano.
     async function aceptar() {
@@ -195,7 +206,7 @@ export async function pintar(raiz, [idUnico] = []) {
       cola.shift();
       hechos++;
       siguiente();
-      const r = await confirmarGrupo(g.movs, cat, puedeRecordar && recordar.checked);
+      const r = await confirmarGrupo(g.movs, cat, puedeRecordar && recordarComo !== 'no' ? recordarComo : false, { dieta: esGasto ? dieta : undefined });
       const n = g.movs.length;
       avisar(`${n > 1 ? n + ' movimientos' : 'Guardado'} en ${mapa.get(cat)?.nombre}${r.n ? ` · ${r.n} más` : ''}`, { accion: 'Deshacer', alPulsar: async () => { await r.deshacer(); refrescar(); } });
       if (!idUnico) { await sincronizar(); if (cola[0] !== undefined && zona.dataset.clave !== cola[0].clave) siguiente(); else actualizarProgreso(); }
@@ -227,6 +238,7 @@ export async function pintar(raiz, [idUnico] = []) {
       else if (e.key === 'Enter') { aceptar(); e.preventDefault(); }
       else if ((e.key === 's' || e.key === 'ArrowRight') && !idUnico) { saltar(); e.preventDefault(); }
       else if (e.key === 'o') { otra(); e.preventDefault(); }
+      else if (e.key === 'd' && esGasto) { interruptorDieta.click(); e.preventDefault(); }
     };
     document.addEventListener('keydown', teclas);
 
@@ -240,7 +252,8 @@ export async function pintar(raiz, [idUnico] = []) {
           h('div', { class: 'cab-mov' }, icTarjeta,
             h('div', { class: 'txt' },
               h('span', { class: 'sec' }, g.movs.length > 1 ? `${g.movs.length} cargos · ${g.movs[g.movs.length - 1].fecha === m.fecha ? nombreDia(m.fecha) : `del ${nombreDia(g.movs[g.movs.length - 1].fecha)} al ${nombreDia(m.fecha)}`}` : nombreDia(m.fecha)),
-              h('h1', { class: 'comercio' }, m.nombre))),
+              h('h1', { class: 'comercio' }, m.nombre),
+              m.banco ? h('span', { class: 'cuenta-chip' }, NOMBRES_BANCO[m.banco] || m.banco) : null)),
           h('span', { class: 'bruto' }, m.descripcion || m.concepto),
           // Un movimiento: su importe en grande. Varios: cada cargo con su fecha, sin sumar (problema reportado en la v2.0.0).
           g.movs.length === 1
@@ -250,9 +263,10 @@ export async function pintar(raiz, [idUnico] = []) {
                 h('span', { class: 'cargo' + (x.importe > 0 ? ' ingreso' : '') }, x.importe < 0 ? euros(-x.importe) : euros(x.importe, { signo: true })))),
               g.movs.length > 6 ? h('span', { class: 'sec' }, `y ${g.movs.length - 6} más`) : null))),
       tarjetaDev,
-      h('div', { class: 'cabecera-cat' }, h('span', { class: 'pregunta' }, '¿Qué categoría es?', nivel), h('div', { class: 'pildoras' }, botonSeparar, selector)),
-      h('div', { class: 'opciones-cat' }, chips, extra),
-      puedeRecordar ? h('label', { class: 'tarjeta fila interruptor-fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Recordar para ${m.nombre}`)), recordar) : null,
+      h('div', { class: 'cabecera-cat' }, h('span', { class: 'pregunta' }, '¿Qué categoría es?', nivel), h('div', { class: 'pildoras' }, botonSeparar)),
+      h('div', { class: 'opciones-cat' }, chips, extra, selector),
+      esGasto ? h('label', { class: 'dieta-fila' }, icono('M4 8h16v11H4zM9 8V5h6v3'), h('span', {}, 'Dietas empresa'), interruptorDieta) : null,
+      segRecordar ? h('div', { class: 'linea-txt recordar-seg' }, h('span', { class: 'rot' }, 'Recordar'), segRecordar) : null,
       h('div', { class: 'botones-revisar' },
         idUnico ? null : h('button', { type: 'button', class: 'boton secundario', onclick: saltar }, 'Saltar'),
         ok),

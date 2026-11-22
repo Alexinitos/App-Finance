@@ -36,10 +36,10 @@ def test_grupos_saltar_y_aceptar(pagina):
     expect(pagina.locator(".comercio")).to_have_text("Cafe Luna")
     # Aceptar pasa al siguiente al momento y guarda los 3.
     pagina.get_by_role("button", name="Otra categoría").click()
-    pagina.get_by_role("dialog", name="Elige categoría").get_by_role("button", name="Bar", exact=True).click()
+    pagina.get_by_role("dialog", name="Otra categoría").get_by_role("button", name="Bares y cafés").first.click()
     pagina.get_by_role("button", name="Confirmar 3").click()
     expect(pagina.locator(".comercio")).to_have_text("Bizum · Ana Perez")
-    expect(pagina.locator(".toast.visible")).to_contain_text("3 movimientos en Bar")
+    expect(pagina.locator(".toast.visible")).to_contain_text("3 movimientos en Bares y cafés")
     n = pagina.evaluate("async () => (await (await import('/js/db.js')).todos('movimientos')).filter(m => m.categoria === 'bar').length")
     assert n == 3
 
@@ -55,20 +55,12 @@ def test_atajos_de_teclado(pagina):
     expect(pagina.locator(".comercio")).to_have_text("Tienda Rara")
 
 
-def test_ajustes_menu_e_ideas(pagina):
+def test_ajustes_menu(pagina):
+    """v2.4: Ajustes en tres bloques (tus datos, seguridad, app); Ideas sale de la app (está en Bitácora)."""
     ir_a(pagina, "ajustes")
-    expect(pagina.locator(".menu .fila")).to_have_count(14)
-    pagina.get_by_role("link", name="Seguridad Sin PIN").click()
+    expect(pagina.locator(".menu .fila2")).to_have_count(11)
+    pagina.get_by_role("link", name="Bloqueo con PIN No").click()
     expect(pagina.get_by_role("heading", name="Seguridad")).to_be_visible()
-    ir_a(pagina, "inicio")
-    pagina.get_by_role("link", name="Ideas y mejoras").click()
-    pagina.get_by_label("Nueva idea").fill("Ver gastos por semana")
-    pagina.get_by_role("button", name="Apuntar").click()
-    expect(pagina.locator(".texto-idea")).to_have_text("Ver gastos por semana")
-    pagina.get_by_label("Hecha: Ver gastos por semana").check()
-    expect(pagina.locator(".idea.hecha")).to_have_count(1)
-    ideas = pagina.evaluate("async () => (await (await import('/js/db.js')).volcar()).ideas.length")
-    assert ideas == 1  # viaja en la copia de seguridad
 
 
 def test_biblioteca_renombrar_y_categorizar(pagina):
@@ -78,7 +70,7 @@ def test_biblioteca_renombrar_y_categorizar(pagina):
     pagina.get_by_role("button", name="Editar Cafe Luna").click()
     pagina.get_by_label("Nombre del comercio").fill("Café Luna (oficina)")
     pagina.get_by_role("button", name="Categoría del comercio").click()
-    pagina.get_by_role("dialog").get_by_role("button", name="Bar", exact=True).click()
+    pagina.get_by_role("dialog").get_by_role("button", name="Bares y cafés", exact=True).click()
     pagina.get_by_role("button", name="Guardar").click()
     expect(pagina.locator(".toast.visible")).to_contain_text("3 movimientos actualizados")
     r = pagina.evaluate("""async () => {

@@ -150,18 +150,15 @@ def test_inicio_nuevo(pagina):
       await db.guardar('movimientos', { id: 'm1', fecha: hoy, importe: -2500, categoria: 'supermercado', revisado: true, banco: 'ibercaja', seq: 0, nombre: 'Súper', comercio: 'SUPER' },
         { id: 'm2', fecha: hoy, importe: -900, categoria: null, banco: 'ibercaja', seq: 1, nombre: 'Raro', comercio: 'RARO' },
         { id: 'm3', fecha: hoy, importe: -6000, categoria: 'restaurante', revisado: true, compartido: { personas: 3 }, banco: 'ibercaja', seq: 2, nombre: 'Cena', comercio: 'CENA' });
-      await db.guardar('presupuestos', { id: 'supermercado', importe: 30000 }, { id: 'restaurante', importe: 10000 });
+      await db.guardar('presupuestos', { id: 'g:comida', importe: 40000 });
       await db.guardar('ajustes', { clave: 'bienvenidaVista', valor: true });
     }""")
     ir_a(pagina, "inicio")
     # Gastado: 25 + 9 (sin categoría) + 20 (tu parte de la cena) = 54 €; presupuesto 400 → quedan 346 €
-    expect(pagina.locator("#gastado")).to_contain_text("54")
     expect(pagina.locator("#disponible")).to_have_text("346 €")
-    expect(pagina.locator(".tramos span")).to_have_count(20)
-    expect(pagina.locator("#acceso-revisar")).to_contain_text("1")
-    expect(pagina.locator("#acceso-deben")).to_contain_text("40 €")
-    expect(pagina.locator(".anillo-cat")).to_have_count(2)
+    expect(pagina.locator("#acceso-revisar")).to_contain_text("1 por revisar")
     expect(pagina.locator("#al-dia")).to_contain_text("al día")
+    expect(pagina.locator("#semana")).to_contain_text("54")
     assert not pagina.errores
 
 
@@ -217,9 +214,9 @@ def test_analisis_muestra_lo_que_ayuda_a_decidir(pagina):
         { id: 'n', fecha: mes + '-01', importe: 200000, categoria: 'sueldo', revisado: true, banco: 'ibercaja', nombre: 'Nómina' },
         { id: 'g', fecha: mes + '-01', importe: -5000, categoria: 'supermercado', revisado: true, banco: 'ibercaja', nombre: 'Súper' },
         { id: 'i', fecha: mes + '-01', importe: -40000, categoria: 'inversiones', revisado: true, banco: 'traderepublic', nombre: 'Compra' });
-      await db.guardar('presupuestos', { id: 'supermercado', importe: 40000 });
+      await db.guardar('presupuestos', { id: 'g:comida', importe: 40000 });
     }""")
-    ir_a(pagina, "analisis")
+    ir_a(pagina, "analisis/todos")
     expect(pagina.locator("#gastar-al-dia")).to_contain_text("al día")
     expect(pagina.locator("#ahorro")).to_contain_text("Invertido")
     expect(pagina.locator("#tasa-ahorro")).to_have_text("98 %")

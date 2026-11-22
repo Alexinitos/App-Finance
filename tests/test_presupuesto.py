@@ -55,7 +55,7 @@ SEMBRAR = """async () => {
     { id: 'a', fecha: f, importe: -9500, categoria: 'restaurante', nombre: 'Casa Pepe', descripcion: 'CASA PEPE', concepto: 'TARJETA VISA', revisado: true },
     { id: 'b', fecha: f, importe: -3000, categoria: 'supermercado', nombre: 'Mercadona', descripcion: 'MERCADONA', concepto: 'TARJETA VISA', revisado: true },
     { id: 'c', fecha: f, importe: 4000, categoria: 'otros-ingresos', nombre: 'Bizum · Ana', descripcion: 'BIZUM ABONO ANA', concepto: 'IBERCAJA PAY', revisado: true });
-  await db.guardar('presupuestos', { id: 'restaurante', importe: 10000 }, { id: 'supermercado', importe: 30000 });
+  await db.guardar('presupuestos', { id: 'g:comida', importe: 40000 });
 }"""
 
 
@@ -68,17 +68,19 @@ def ir(pagina, ruta):
 
 
 def test_presupuesto_avisos_y_edicion(pagina):
+    """B-123/B-130: presupuesto por grupo; editar desde la hoja del grupo."""
     preparar(pagina)
     ir(pagina, "presupuesto")
-    fila = pagina.locator('.fila.pres[data-cat="restaurante"]')
-    expect(fila.locator(".aviso-pct")).to_have_text("95 %")
-    expect(pagina.locator("#por-gastar")).to_have_text("275 €")  # 400 − 95 − 30
-    # Editar el presupuesto de restaurantes a 80 € → pasado.
-    fila.get_by_role("button", name="Presupuesto de Restaurantes").click()
-    campo = pagina.get_by_label("Importe mensual de Restaurantes")
-    campo.fill("80")
-    campo.press("Enter")
-    expect(pagina.locator('.fila.pres[data-cat="restaurante"] .aviso-pct')).to_have_text("Pasado")
+    grupo = pagina.locator('.grupo-pres[data-grupo="comida"]')
+    expect(grupo.locator(".linea1 b")).to_have_text("275 € quedan")  # 400 − 95 − 30
+    expect(pagina.locator("#por-gastar")).to_have_text("275 €")
+    grupo.get_by_role("button").first.click()
+    grupo.get_by_role("link", name="Cambiar presupuesto").click()
+    hoja = pagina.get_by_role("dialog", name="Presupuesto de Comida")
+    hoja.get_by_label("Presupuesto al mes de Comida").fill("100")
+    hoja.get_by_role("button", name="Guardar").click()
+    expect(pagina.locator('.grupo-pres[data-grupo="comida"]')).to_have_class("grupo-pres pasado")
+    expect(pagina.locator('.grupo-pres[data-grupo="comida"] .linea1 b')).to_have_text("25 € de más")
     assert not pagina.errores
 
 
@@ -88,8 +90,8 @@ def test_reembolso_reduce_el_gasto(pagina):
     pagina.get_by_label("Reembolso de un gasto").select_option("a")
     expect(pagina.get_by_text("Devuelve parte de Casa Pepe")).to_be_visible()
     ir(pagina, "presupuesto")
-    # 95 − 40 = 55 € de 100 €: sin aviso.
-    expect(pagina.locator('.fila.pres[data-cat="restaurante"] .cifra-pres')).to_have_text("55 / 100 €")
+    # 95 − 40 + 30 = 85 € de 400 €.
+    expect(pagina.locator('.grupo-pres[data-grupo="comida"] .linea1 b')).to_have_text("315 € quedan")
 
 
 def test_dividir_movimiento(pagina):
@@ -104,7 +106,7 @@ def test_dividir_movimiento(pagina):
     pagina.get_by_label("Importe de la parte 2").press("Tab")
     expect(pagina.locator("#resto")).to_have_text("Cuadra con el importe")
     pagina.get_by_role("button", name="Guardar división").click()
-    expect(pagina.get_by_text("Restaurantes 60,00 € · Bar 35,00 €")).to_be_visible()
+    expect(pagina.get_by_text("Restaurantes 60,00 € · Bares y cafés 35,00 €")).to_be_visible()
 
 
 def test_etiquetas_y_total(pagina):
@@ -121,16 +123,15 @@ def test_etiquetas_y_total(pagina):
 
 
 def test_inicio_anillos_y_rutina(pagina):
+    """v2.4: Inicio ligero. Lo que te queda y, sin importaciones, el acceso a importar."""
     preparar(pagina)
     ir(pagina, "inicio")
     expect(pagina.locator("#disponible")).to_have_text("275 €")
-    expect(pagina.locator(".anillo-cat")).to_have_count(2)
-    # Sin importaciones: toca importar; el acceso dice cada cuánto (se cambia en la rutina).
-    expect(pagina.locator("#acceso-importar")).to_contain_text("Toca importar")
-    expect(pagina.locator("#acceso-importar")).to_contain_text("cada viernes")
+    expect(pagina.locator(".ritmo")).to_contain_text("Ritmo del mes")
+    expect(pagina.locator("#acceso-importar")).to_contain_text("Importar")
     ir(pagina, "rutina")
     pagina.get_by_role("button", name="2 semanas").click()
     pagina.get_by_role("button", name="lunes").click()
     ir(pagina, "inicio")
-    expect(pagina.locator("#acceso-importar")).to_contain_text("cada 2 semanas, lunes")
+    expect(pagina.locator("#acceso-importar")).to_be_visible()
     assert not pagina.errores

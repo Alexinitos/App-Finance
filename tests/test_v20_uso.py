@@ -12,7 +12,7 @@ def test_sin_zoom_y_campos_de_16px(pagina):
     assert "user-scalable=no" in meta and "maximum-scale=1" in meta
     assert pagina.evaluate("getComputedStyle(document.documentElement).touchAction") == "manipulation"
     pagina.evaluate(SEMBRAR)
-    for ruta in ("movimientos", "ajustes/copia", "biblioteca", "ideas"):
+    for ruta in ("movimientos", "ajustes/copia", "biblioteca"):
         ir_a(pagina, ruta)
         tam = pagina.evaluate("[...document.querySelectorAll('input:not([type=checkbox]), textarea, select')].filter(e => e.offsetWidth).map(e => parseFloat(getComputedStyle(e).fontSize))")
         assert tam and min(tam) >= 16, (ruta, tam)
@@ -116,7 +116,9 @@ def test_detalle_de_categoria(pagina):
       await db.guardar('presupuestos', { id: 'restaurante', importe: 10000 });
     }""")
     ir_a(pagina, "presupuesto")
-    pagina.get_by_role("link", name="Ver Restaurantes").click()
+    grupo = pagina.locator('.grupo-pres[data-grupo="comida"]')
+    grupo.get_by_role("button").first.click()
+    grupo.get_by_role("link", name="Restaurantes").click()
     expect(pagina.locator("#gasto-cat")).to_have_text("50 €")
     expect(pagina.get_by_text("2 movimientos este mes")).to_be_visible()
     expect(pagina.locator(".grupos .fila, .lista .fila")).to_have_count(2)
@@ -148,15 +150,6 @@ def test_bienvenida_y_datos_de_ejemplo(pagina):
     pagina.get_by_role("button", name="Borrar y empezar").click()
     pagina.wait_for_timeout(300)
     assert pagina.evaluate("async () => (await (await import('/js/db.js')).todos('movimientos')).length") == 0
-
-
-def test_reportar_problema(pagina):
-    ir_a(pagina, "ideas/problema")
-    pagina.get_by_label("Describe el problema").fill("La gráfica no carga en Análisis")
-    pagina.get_by_role("button", name="Reportar").click()
-    expect(pagina.locator(".idea .sub")).to_contain_text("Problema")
-    i = pagina.evaluate("async () => (await (await import('/js/db.js')).todos('ideas'))[0]")
-    assert i["tipo"] == "problema" and i["version"] and i["dispositivo"]
 
 
 def test_ia_prompt_anonimo_y_respuesta(pagina):

@@ -1,232 +1,177 @@
-// v0.6 Insights: pestaña Análisis. v2.2 (B-097): estilo A y, primero, lo que ayuda a decidir (B-102 a B-108).
+// v2.4 (B-121, B-135): Análisis reúne lo periódico en tres vistas: Mes · Semana · Fijos.
+// Mes: cómo acabarás el mes, frente a tus meses anteriores (por grupo) y lo que ahorras; debajo, «Llama la atención»
+// (las 3 cosas que más se salen de lo normal) y todos los análisis.
 import * as db from '../db.js';
-import { categorias } from '../clasificador.js';
+import { categorias, grupos as leerGrupos } from '../clasificador.js';
 import { estado as estadoRecurrentes } from './recurrentes.js';
-import { comparativa, tendencia, tasaAhorro, ritmo, suscripcionesAlAño, gastoHormiga, topComercios } from '../analisis.js';
-import { mesRelativo, rangoMes } from '../calculos.js';
-import { pendientesDeCobro } from '../compartidos.js';
-import { gastarAlDia, finDeMes, avisosSuscripciones, gastosRaros, colchon, ahorroReal, mismoMesAnterior } from '../decidir.js';
-import { detectar } from '../recurrentes.js';
+import { finDeMes, colchon } from '../decidir.js';
+import { totales, rangoMes, presupuestoGrupos } from '../calculos.js';
+import { tasaAhorro } from '../analisis.js';
+import { frenteAMeses, cuandoGastas, tuCesta, comprometido, dietasPorCobrar, mesesCaros, porCuenta, llamaLaAtencion, mensual } from '../perspectivas.js';
 import { cuentas } from '../patrimonio.js';
-import { presupuestoEfectivo, totales } from '../calculos.js';
-import { h, plural, poner, refrescar, icono, euros, eurosRedondo, hoyISO, MESES_LARGOS, mapaCategorias, barras, nombreDia } from '../ui.js';
-import { descartarAviso } from './recurrentes.js';
+import { tonosDe } from '../categorias.js';
+import { NOMBRES_BANCO } from '../bancos.js';
+import { h, poner, icono, eurosRedondo, hoyISO, MESES_LARGOS, chipCat, barraFina, etq, segmentado, plural, nombreDia } from '../ui.js';
 
-let categoriaTendencia = '';
-let topModo = 'importe';
+const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
+const SIGUE = 'M9.5 6 15.5 12l-6 6';
+const tono = (color) => { const [fondo, tinta] = tonosDe(color); return { fondo, tinta }; };
 
-function tarjeta(titulo, ...hijos) {
-  return h('section', { class: 'tarjeta insight' }, h('h2', {}, titulo), ...hijos);
-}
+export async function pintar(raiz, [vista = 'mes', ...resto] = []) {
+  const cab = h('div', { class: 'cab-grande' }, h('h1', {}, 'Análisis'));
+  const seg = segmentado([['mes', 'Mes'], ['semana', 'Semana'], ['fijos', 'Fijos']], ['mes', 'semana', 'fijos'].includes(vista) ? vista : null,
+    (v) => { location.hash = v === 'mes' ? '#/analisis' : `#/analisis/${v}`; }, { etiqueta: 'Vista de Análisis' });
+  // Sub-pantallas de siempre, dentro de la pestaña (sin su cabecera propia).
+  if (vista === 'semana' || vista === 'fijos' || vista === 'todos' || vista === 'dietas') {
+    const caja = h('div', { class: 'zona' });
+    if (vista === 'semana') await (await import('./semana.js')).pintar(caja, resto);
+    else if (vista === 'fijos') await pintarFijos(caja);
+    else if (vista === 'dietas') await pintarDietas(caja);
+    else {
+      const mesTodos = /^\d{4}-\d{2}$/.test(resto[0] || '') ? resto : [];
+      await (await import('./analisisTodos.js')).pintar(caja, mesTodos);
+      // «Todos los análisis» → la sección pedida.
+      const buscar = { hormiga: '#hormiga-total', colchon: '#colchon', 'mismo-mes': '#mismo-mes' }[resto[0]];
+      const textos = { top: 'comercio', tendencia: 'endencia' }[resto[0]];
+      const destino = buscar ? caja.querySelector(buscar) : textos ? [...caja.querySelectorAll('h2')].find((x) => x.textContent.toLowerCase().includes(textos)) : null;
+      if (destino) setTimeout(() => destino.closest('section')?.scrollIntoView({ block: 'start' }), 350);
+    }
+    for (const x of caja.querySelectorAll(':scope > a.enlace:first-child')) x.remove();
+    if (vista === 'semana') caja.querySelector(':scope > .cabecera h1, :scope > h1')?.classList.add('titulo-pequeno');
+    return poner(raiz, cab, vista === 'todos' || vista === 'dietas' ? h('a', { class: 'enlace', href: '#/analisis' }, '‹ Mes') : seg, caja);
+  }
 
-// Ritmo del mes: gasto acumulado día a día (línea) y lo que queda hasta la previsión (discontinua).
-function graficaRitmo(acum, prevision, dias, media) {
-  const W = 326, H = 110;
-  const max = Math.max(prevision, media || 0, ...acum, 1);
-  const x = (d) => ((d - 1) / Math.max(1, dias - 1)) * W;
-  const y = (v) => H - 6 - (v / max) * (H - 16);
-  const SV = 'http://www.w3.org/2000/svg';
-  const el = (t, a) => { const e = document.createElementNS(SV, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
-  const s = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'grafica ritmo', role: 'img', 'aria-label': `Llevas ${eurosRedondo(acum[acum.length - 1] || 0)}; previsión ${eurosRedondo(prevision)}` });
-  const linea = acum.map((v, i) => `${i ? 'L' : 'M'}${x(i + 1).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
-  if (media) s.append(el('line', { x1: 0, x2: W, y1: y(media).toFixed(1), y2: y(media).toFixed(1), class: 'media' }));
-  s.append(el('path', { d: `${linea} L${x(acum.length).toFixed(1)} ${H} L0 ${H}Z`, class: 'area' }));
-  s.append(el('path', { d: `M${x(acum.length).toFixed(1)} ${y(acum[acum.length - 1] || 0).toFixed(1)} L${x(dias).toFixed(1)} ${y(prevision).toFixed(1)}`, class: 'trazo-b' }));
-  s.append(el('path', { d: linea, class: 'trazo' }));
-  return s;
-}
-
-const TEXTO_SUS = {
-  subida: (a) => [`${a.nombre} ha subido`, `${euros(a.antes)} → ${euros(a.importe)}`],
-  nueva: (a) => [`Nueva: ${a.nombre}`, `${euros(a.importe)} ${a.periodo === 'anual' ? 'al año' : 'al mes'} · desde ${nombreDia(a.fecha)}`],
-  doble: (a) => [`${a.nombre}: cobrado dos veces`, `${euros(a.importe)} · ${nombreDia(a.fecha)}`],
-  'sin-cobro': (a) => [`${a.nombre} ya no se cobra`, `Tocaba el ${nombreDia(a.fecha)} · ¿la diste de baja?`],
-  caro: (a) => [`${a.mov.nombre}: más caro de lo normal`, `${euros(-a.mov.importe)} · lo normal ${euros(a.normal)} · ${nombreDia(a.mov.fecha)}`],
-  repetido: (a) => [`${a.mov.nombre}: dos cargos iguales`, `${euros(-a.mov.importe)} el ${nombreDia(a.mov.fecha)}`],
-};
-
-function icoCat(c) {
-  const ic = h('span', { class: 'icono pequeno' }, icono(c?.icono || 'M6 12h.01M12 12h.01M18 12h.01'));
-  if (c) { ic.style.background = c.fondo; ic.style.color = c.tinta; }
-  return ic;
-}
-
-export async function pintar(raiz, [mesParam] = []) {
   const hoy = hoyISO();
-  const mesHoy = hoy.slice(0, 7);
-  const mes = /^\d{4}-\d{2}$/.test(mesParam || '') ? mesParam : mesHoy;
-  const esActual = mes === mesHoy;
+  const mes = hoy.slice(0, 7);
   const cats = await categorias();
-  const mapa = mapaCategorias(cats);
-  const tipos = new Map(cats.map((c) => [c.id, c.tipo]));
+  const gs = await leerGrupos();
   const movs = await db.todos('movimientos');
-  const rec = await estadoRecurrentes();
-  const [a, m] = mes.split('-').map(Number);
-  const fin = esActual ? hoy : rangoMes(mes)[1];
-
-  if (!movs.length) {
-    return poner(raiz, h('h1', {}, 'Análisis'), h('p', { class: 'vacio' }, 'Importa un extracto para ver tus análisis'), h('a', { class: 'boton', href: '#/importar' }, 'Importar extracto'));
-  }
-
-  // Ritmo (solo mes en curso)
-  const rit = esActual ? ritmo(movs, tipos, hoy, rec.aprobados) : null;
-  // Tasa de ahorro
-  const tasa = tasaAhorro(movs, tipos, mes, 6);
-  const tasaMes = tasa[tasa.length - 1];
-  // Comparativa
-  const comp = comparativa(movs, tipos, mes);
-  // Tendencia
-  const usadas = cats.filter((c) => c.tipo === 'gasto' && movs.some((x) => x.categoria === c.id));
-  const tend = tendencia(movs, tipos, mes, 12, categoriaTendencia || null);
-  // Suscripciones, hormiga, top
-  const subs = suscripcionesAlAño(rec.aprobados);
-  const hormiga = gastoHormiga(movs, fin);
-  const desde3 = new Date(Date.parse(fin) - 90 * 86400000).toISOString().slice(0, 10);
-  const top = topComercios(movs, desde3, fin);
-
-  const pendientes = movs.filter((x) => !x.categoria && x.fecha.startsWith(mes)).length;
-  // B-085: gastos compartidos que aún no te han devuelto.
-  const deben = pendientesDeCobro(movs, hoy);
-  const totalDeben = deben.reduce((s, x) => s + x.debe, 0);
-
-  // B-102 / B-103: solo en el mes en curso.
+  if (!movs.length) return poner(raiz, cab, h('p', { class: 'vacio' }, 'Importa un extracto para ver tus análisis'), h('a', { class: 'boton', href: '#/importar' }, 'Importar extracto'));
   const base = new Map((await db.todos('presupuestos')).map((p) => [p.id, p.importe]));
-  const arrastre = (await db.obtener('ajustes', 'arrastre'))?.valor || false;
-  const pres = presupuestoEfectivo(base, movs, tipos, mesHoy, arrastre).efectivo;
-  const alDia = esActual ? gastarAlDia({ movs, tipos, pres, recurrentes: rec.aprobados, hoy }) : null;
-  const fdm = esActual ? finDeMes({ movs, tipos, recurrentes: rec.aprobados, hoy }) : null;
-  let acum = [];
+  const pg = presupuestoGrupos(base, movs, cats, mes, (await db.obtener('ajustes', 'arrastre'))?.valor || false, gs);
+  const tipos = pg.tipos;
+  const rec = await estadoRecurrentes();
+  const t = totales(movs, tipos, ...rangoMes(mes));
+
+  // Cómo acabarás el mes.
+  const fdm = finDeMes({ movs, tipos, recurrentes: rec.aprobados, hoy });
+  let fin = null;
   if (fdm) {
-    let s2 = 0;
-    for (let d = 1; d <= fdm.dia; d++) { const f = `${mes}-${String(d).padStart(2, '0')}`; s2 += totales(movs, tipos, f, f).gastos; acum.push(s2); }
+    const sobre = pg.gasto ? fdm.gasto - pg.gasto : null;
+    const pendiente = Math.max(0, fdm.gasto - fdm.gastado);
+    const tramo = (v, op) => { const s = h('span'); s.style.flex = String(Math.max(0, v)); s.style.background = 'var(--azul)'; s.style.opacity = op; return s; };
+    fin = h('section', { class: 't t-pad', id: 'fin-de-mes' },
+      h('span', { class: 'sec pequeno-txt' }, fdm.fiable ? 'Si sigues así, acabarás en' : 'Aún es pronto; de momento, acabarías en'),
+      h('b', { class: 'cifra-fin num', id: 'proyeccion' }, eurosRedondo(fdm.gasto)),
+      pg.gasto ? h('span', { class: 'sec num' }, `Presupuesto ${eurosRedondo(pg.gasto)} · `, h('b', { class: sobre > 0 ? 'rojo' : 'ingreso' }, sobre > 0 ? `${eurosRedondo(sobre)} por encima` : `${eurosRedondo(-sobre)} por debajo`)) : null,
+      h('div', { class: 'tramos-fin' }, tramo(fdm.gastado, 1), tramo(pendiente, 0.35), pg.gasto > fdm.gasto ? (() => { const s = h('span'); s.style.flex = String(pg.gasto - fdm.gasto); s.style.background = 'var(--pista)'; return s; })() : null),
+      h('div', { class: 'leyenda-fin sec' }, h('span', {}, `Gastado ${eurosRedondo(fdm.gastado)}`), h('span', {}, `Lo que falta ${eurosRedondo(pendiente)}`)));
   }
-  // B-104 / B-105: avisos (los descartados no vuelven).
-  const vistos = rec.vistos || new Set();
-  const avisos = [...avisosSuscripciones({ movs, aprobados: rec.aprobados, todos: detectar(movs, tipos), hoy }), ...gastosRaros(movs, hoy)]
-    .filter((a) => !vistos.has(a.id)).slice(0, 6);
-  // B-106 / B-107 / B-108
-  const lista = await cuentas();
-  const col = colchon(lista, movs, tipos, hoy);
-  const ahorro = ahorroReal(movs, tipos, mes);
-  const anterior = mismoMesAnterior(movs, tipos, mes, hoy);
-  const hayCartera = lista.some((c) => c.origen === 'cartera');
 
-  const maxComp = Math.max(1, ...comp.filas.slice(0, 6).flatMap((f) => [f.ahora, f.media]));
+  // Frente a tus meses anteriores, por grupo.
+  const fam = frenteAMeses(movs, cats, hoy);
+  const grupoDe = new Map(gs.map((g) => [g.id, g]));
+  let frente = null;
+  if (fam && fam.filas.length) {
+    const maxDif = Math.max(1, ...fam.filas.map((f) => Math.abs(f.dif)));
+    frente = [etq('Frente a tus meses anteriores', `a día ${fam.dia}`),
+      h('section', { class: 't', id: 'frente-meses' }, fam.filas.map((f) => {
+        const g = grupoDe.get(f.grupo) || { nombre: f.grupo, color: 'gris', icono: SIGUE };
+        const barra = h('span', { class: 'bar' });
+        if (Math.abs(f.dif) >= 100) {
+          const r = h('span');
+          r.style.width = Math.round((Math.abs(f.dif) / maxDif) * 50) + '%';
+          r.style[f.dif > 0 ? 'left' : 'right'] = '50%';
+          r.style.background = f.dif > 0 ? 'var(--rojo)' : 'var(--verde)';
+          barra.append(r);
+        }
+        barra.append(h('i'));
+        const igual = Math.abs(f.dif) < 100;
+        return h('div', { class: 'dif' }, chipCat(tono(g.color), g.icono, 'p'), h('span', { class: 'nom' }, g.nombre), barra,
+          h('b', { class: igual ? 'igual' : f.dif > 0 ? 'mas' : 'menos' }, igual ? 'igual' : `${f.dif > 0 ? '+' : '−'}${eurosRedondo(Math.abs(f.dif))}`));
+      }))];
+  } else frente = [etq('Frente a tus meses anteriores'), h('p', { class: 'sec t t-pad' }, 'Aún no hay meses anteriores para comparar.')];
 
-  poner(raiz,
-    h('div', { class: 'cabecera' },
-      h('h1', {}, 'Análisis'),
-      h('div', { class: 'flechas-mes pildora-mes' },
-        h('a', { href: `#/analisis/${mesRelativo(mes, -1)}`, 'aria-label': 'Mes anterior' }, icono('M14.5 6 8.5 12l6 6')),
-        h('span', { class: 'mes-actual' }, MESES_LARGOS[m - 1] + (a !== Number(hoy.slice(0, 4)) ? ' ' + a : '')),
-        h('a', { href: `#/analisis/${mesRelativo(mes, 1)}`, 'aria-label': 'Mes siguiente' }, icono('M9.5 6l6 6-6 6')))),
-    pendientes ? h('a', { class: 'franja', href: '#/revisar' }, h('b', {}, pendientes), h('span', {}, 'sin categoría este mes'), h('span', { class: 'accion' }, 'Revisar')) : null,
+  // Ahorro del mes.
+  const ah = tasaAhorro(movs, tipos, mes, 1).at(-1);
+  const ahorro = h('a', { class: 't fila2', href: '#/presupuesto', id: 'ahorro-mes' }, chipCat(tono('ocre'), 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z'),
+    h('span', { class: 'txt' }, h('span', { class: 'nom' }, t.ingresos ? `Ahorras el ${Math.round(((t.ingresos - t.gastos) / t.ingresos) * 100)} %` : 'Sin ingresos este mes'),
+      h('span', { class: 'sub' }, t.ingresos ? `${eurosRedondo(Math.max(0, t.ingresos - t.gastos))} de ${eurosRedondo(t.ingresos)} de ingresos` : 'Se calcula cuando entra el sueldo')), icono(SIGUE));
+  void ah;
 
-    alDia ? h('section', { class: 'tarjeta insight destacada', id: 'gastar-al-dia' },
-      h('span', { class: 'etiqueta' }, alDia.porDia > 0 ? 'Hoy puedes gastar' : 'Este mes ya no queda margen'),
-      alDia.porDia > 0 ? h('span', { class: 'cifra-grande' }, eurosRedondo(alDia.porDia), h('small', {}, ' al día')) : null,
-      h('span', { class: 'sub' }, alDia.libre >= 0
-        ? `Te quedan ${eurosRedondo(alDia.libre)} para ${plural(alDia.dias, 'día')}` + (alDia.pendientes ? `, ya descontados ${eurosRedondo(alDia.pendientes)} de recibos que faltan` : '')
-        : `Te has pasado ${eurosRedondo(-alDia.libre)}` + (alDia.pendientes ? ` contando ${eurosRedondo(alDia.pendientes)} de recibos que faltan` : '')),
-      alDia.modo === 'ingresos' ? h('span', { class: 'sub' }, 'Calculado con tus ingresos: crea un presupuesto para afinarlo') : null) : null,
+  // Llama la atención: candidatos con datos; se muestran los 3 que más se salen de lo normal.
+  const idsFijos = new Set(rec.aprobados.flatMap((r) => r.ids || []));
+  const todo = {
+    cuando: cuandoGastas(movs, tipos, hoy, idsFijos),
+    cesta: tuCesta(movs, tipos, hoy),
+    comprometido: comprometido(movs, rec.aprobados, hoy),
+    dietas: dietasPorCobrar(movs),
+    caros: mesesCaros(movs, tipos, hoy),
+  };
+  const elegidos = llamaLaAtencion(todo);
+  const insight = (color, d, kicker, titulo, texto, extra = null, href = '#/analisis/todos') => h('a', { class: 't insight2', href },
+    h('span', { class: 'kick' }, chipCat(tono(color), d, 'pp'), kicker), h('b', { class: 'tit' }, titulo), texto ? h('p', {}, texto) : null, extra);
+  const PINTAR = {
+    cuando: (x) => insight('morado', 'M7 3v3M17 3v3M4 8h16M5 5h14v15H5z', 'Cuándo gastas', `${DIAS[x.top[0]][0].toUpperCase() + DIAS[x.top[0]].slice(1)} y ${DIAS[x.top[1]]}, el ${x.pct} % de tu gasto variable`,
+      'Media de los últimos 3 meses, sin fijos.', h('div', { class: 'dias7', role: 'img', 'aria-label': x.dias.map((v, i) => `${DIAS[i]}: ${eurosRedondo(v)}`).join(', ') },
+        x.dias.map((v, i) => { const b = h('i', { class: x.top.includes(i) ? 'alto' : '' }); b.style.height = Math.max(4, Math.round((v / Math.max(...x.dias)) * 40)) + 'px'; return h('span', {}, b, LETRAS[i]); }))),
+    cesta: (x) => insight('naranja', 'M4 8V6h16v2a2 2 0 0 0 0 4v2H4v-2a2 2 0 0 0 0-4ZM4 14v4h16v-4', 'Tu cesta', `Tu compra en ${x.nombre} ${x.pct > 0 ? 'sube' : 'baja'} un ${Math.abs(x.pct)} %`, null),
+    comprometido: (x) => insight('azul', 'M4 7h16M4 12h16M4 17h10', 'Comprometido', `El ${x.pct} % de tu sueldo ya está en fijos`, null, null, '#/analisis/fijos'),
+    dietas: (x) => insight('ocre', 'M4 8h16v11H4zM9 8V5h6v3', 'Dietas por cobrar', x.total ? `${eurosRedondo(x.total)} de la empresa en camino` : 'Todas las dietas cobradas',
+      x.dias !== null ? `Suele tardar ${plural(x.dias, 'día')} en pagarlas.` : null, null, '#/analisis/dietas'),
+    caros: (x) => insight('morado', 'M7 3v3M17 3v3M4 8h16M5 5h14v15H5z', 'Meses más caros', `${MESES_LARGOS[Number(x.top[0].mes.slice(5)) - 1]} y ${MESES_LARGOS[Number(x.top[1].mes.slice(5)) - 1].toLowerCase()}`,
+      `${x.pct} % por encima de tu media.`),
+  };
+  const atencion = elegidos.length ? [etq('Llama la atención', `${elegidos.length} de ${Object.values(todo).filter(Boolean).length}`), ...elegidos.map((k) => PINTAR[k](todo[k]))] : null;
 
-    fdm && !fdm.fiable ? tarjeta('Cómo acabarás el mes',
-      h('p', { class: 'frase' }, `Llevas ${eurosRedondo(fdm.gastado)} en ${plural(fdm.dia, 'día')}.`),
-      h('p', { class: 'sec' }, (fdm.media ? `Tu media es ${eurosRedondo(fdm.media)} al mes. ` : '') + 'La previsión aparece a partir del día 7, con más datos del mes.')) : null,
-    fdm && fdm.fiable ? tarjeta('Cómo acabarás el mes',
-      h('div', { class: 'linea' }, h('span', { class: 'sec' }, `Día ${fdm.dia} de ${fdm.dias} · llevas ${eurosRedondo(fdm.gastado)}`),
-        fdm.media ? h('span', { class: 'variacion ' + (fdm.gasto > fdm.media ? 'sube' : 'baja') }, `${fdm.gasto > fdm.media ? '+' : '−'}${Math.abs(Math.round(((fdm.gasto - fdm.media) / fdm.media) * 100))} % vs media`) : null),
-      graficaRitmo(acum, fdm.gasto, fdm.dias, fdm.media),
-      h('p', { class: 'frase' }, 'Gastarás unos ', h('b', { id: 'proyeccion' }, eurosRedondo(fdm.gasto)),
-        fdm.ingresos ? [' y terminarás con ', h('b', { class: fdm.resultado >= 0 ? 'ingreso' : 'rojo', id: 'resultado-mes' }, `${fdm.resultado >= 0 ? '+' : '−'}${eurosRedondo(Math.abs(fdm.resultado))}`)] : null)) : null,
+  // Todos los análisis.
+  const col = colchon(await cuentas(), movs, tipos, hoy);
+  const cuentasMes = porCuenta(movs, tipos, hoy);
+  const fila = (href, color, d, nom, sub) => h('a', { class: 'fila2', href }, chipCat(tono(color), d, 'p'), h('span', { class: 'txt' }, h('span', { class: 'nom' }, nom), sub ? h('span', { class: 'sub' }, sub) : null), icono(SIGUE));
+  const todos = h('section', { class: 't', id: 'todos-analisis' },
+    fila('#/analisis/todos/hormiga', 'naranja', 'M7 3h10l-1 7a4 4 0 0 1-8 0L7 3ZM12 14v7M8.5 21h7', 'Gasto hormiga', 'Cafés, máquinas y pequeños'),
+    fila('#/analisis/todos/top', 'gris', 'M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9 20v-5h6v5', 'Dónde más gastas', 'Comercios del mes'),
+    fila('#/analisis/dietas', 'ocre', 'M4 8h16v11H4zM9 8V5h6v3', 'Dietas por cobrar', todo.dietas?.total ? `${eurosRedondo(todo.dietas.total)} en camino` : 'Nada pendiente'),
+    fila('#/analisis/todos/tendencia', 'morado', 'M4 20V10M10 20V4M16 20v-7M22 20H2', 'Tendencias', '12 meses por categoría'),
+    fila('#/analisis/todos/colchon', 'ocre', 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', 'Colchón', col ? `${col.meses.toFixed(1).replace('.', ',')} meses de gastos` : 'Necesita saldos de tus cuentas'),
+    fila('#/analisis/todos/mismo-mes', 'azul', 'M7 3v3M17 3v3M4 8h16M5 5h14v15H5z', 'Mismo mes del año pasado', 'Solo si hay datos'),
+    cuentasMes ? fila('#/movimientos', 'gris', 'M3 10h18L12 4 3 10ZM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18', 'Por cuenta', cuentasMes.map(([b, v]) => `${NOMBRES_BANCO[b] || b} ${eurosRedondo(v)}`).join(' · ')) : null,
+    fila('#/analisis/todos', 'gris', 'M4 6h16M4 12h16M4 18h16', 'Todo junto', 'La página completa de análisis'));
 
-    avisos.length ? h('section', { class: 'tarjeta insight', id: 'avisos' }, h('h2', {}, 'Avisos'),
-      h('div', { class: 'lista-compacta' }, avisos.map((av) => {
-        const [t1, t2] = TEXTO_SUS[av.tipo](av);
-        const href = av.mov ? `#/movimiento/${av.mov.id}` : '#/recurrentes';
-        return h('div', { class: 'fila aviso-' + av.tipo, 'data-tono': av.tipo === 'sin-cobro' || av.tipo === 'nueva' ? 'azul' : 'naranja' },
-          h('span', { class: 'icono' }, icono(av.tipo === 'subida' ? 'M4 17 10 11l4 4 6-7M15 8h5v5' : av.tipo === 'nueva' ? 'M12 5v14M5 12h14' : av.tipo === 'sin-cobro' ? 'M5 12h14' : 'M12 8v5M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z')),
-          h('a', { class: 'txt', href }, h('span', { class: 'nom' }, t1), h('span', { class: 'sub' }, t2)),
-          h('button', { type: 'button', class: 'boton-icono', 'aria-label': `Descartar aviso: ${t1}`, onclick: async () => { await descartarAviso(av.id); refrescar(); } }, icono('M6 6l12 12M18 6 6 18')));
-      }))) : null,
+  poner(raiz, cab, seg, fin, frente, ahorro, atencion, etq('Todos los análisis'), todos);
+}
 
-    h('div', { class: 'baldosas-insight' },
-      ahorro ? h('div', { class: 'baldosa-insight', 'data-tono': 'verde' },
-        h('span', { class: 'etiqueta' }, 'Ahorro'),
-        h('span', { class: 'cifra', id: 'tasa-ahorro' }, Math.round(ahorro.tasa * 100) + ' %'),
-        h('span', { class: 'sub' }, ahorro.invertido ? `${eurosRedondo(ahorro.invertido)} invertidos` : `${eurosRedondo(ahorro.ahorro)} de ${eurosRedondo(ahorro.ingresos)}`))
-        : h('div', { class: 'baldosa-insight', 'data-tono': 'verde' }, h('span', { class: 'etiqueta' }, 'Ahorro'), h('span', { class: 'cifra', id: 'tasa-ahorro' }, '—'), h('span', { class: 'sub' }, 'Sin ingresos este mes')),
-      deben.length ? h('div', { class: 'baldosa-insight', 'data-tono': 'morado' },
-        h('span', { class: 'etiqueta' }, 'Te deben'), h('span', { class: 'cifra' }, eurosRedondo(totalDeben)), h('span', { class: 'sub' }, deben.length === 1 ? deben[0].m.nombre : plural(deben.length, 'gasto compartido', 'gastos compartidos')))
-        : col ? h('div', { class: 'baldosa-insight', 'data-tono': 'celeste', id: 'colchon' },
-          h('span', { class: 'etiqueta' }, 'Colchón'), h('span', { class: 'cifra' }, `${col.meses.toFixed(1).replace('.', ',')} meses`),
-          h('span', { class: 'sub' }, `${eurosRedondo(col.efectivo)} a ${eurosRedondo(col.gastoMedio)}/mes`)) : null),
+// Fijos: total al mes, el próximo cargo y la lista (con la marca de suscripción).
+async function pintarFijos(caja) {
+  const rec = await estadoRecurrentes();
+  const gastos = rec.aprobados.filter((r) => r.importe < 0);
+  const total = gastos.reduce((s, r) => s - mensual(r), 0);
+  const susc = gastos.filter((r) => r.suscripcion);
+  const hoy = hoyISO();
+  const prox = gastos.filter((r) => r.proxima >= hoy).sort((a, b) => (a.proxima > b.proxima ? 1 : -1))[0];
+  const lista = h('div');
+  await (await import('./recurrentes.js')).pintar(lista, [], { embebido: true });
+  poner(caja,
+    h('section', { class: 'destacado medio' }, h('span', { class: 'rotulo' }, 'Cargos fijos al mes'),
+      h('span', { class: 'cifra num', id: 'fijos-total' }, eurosRedondo(total).replace(/\s?€$/, ''), h('small', {}, ' €')),
+      h('span', { class: 'detalle' }, gastos.length ? `${plural(gastos.length, 'cargo')} · ${plural(susc.length, 'suscripción', 'suscripciones')}, ${eurosRedondo(susc.reduce((s, r) => s - mensual(r), 0))}` : 'Aún no hay cargos fijos confirmados')),
+    prox ? h('section', { class: 't fila2' }, chipCat(rec.mapa.get(prox.categoria) || null, rec.mapa.get(prox.categoria)?.icono, 'p'),
+      h('span', { class: 'txt' }, h('span', { class: 'sub' }, 'Próximo'), h('span', { class: 'nom' }, `${prox.nombre} · ${nombreDia(prox.proxima).toLowerCase()}`)), h('span', { class: 'der' }, eurosRedondo(-prox.importe))) : null,
+    ...lista.childNodes);
+}
 
-    deben.length ? h('section', { class: 'tarjeta insight', id: 'te-deben' }, h('h2', {}, 'Te deben'),
-      h('span', { class: 'grande-2 naranja' }, eurosRedondo(totalDeben)),
-      h('div', { class: 'lista-compacta' }, deben.slice(0, 5).map((x) => h('a', { class: 'linea', href: `#/movimiento/${x.m.id}` },
-        h('span', {}, x.m.nombre, h('span', { class: 'sec' }, ` · ${x.m.fecha.slice(8)}/${x.m.fecha.slice(5, 7)}`)), h('b', {}, eurosRedondo(x.debe)))))) : null,
-
-    deben.length && col ? h('section', { class: 'tarjeta insight', id: 'colchon' }, h('h2', {}, 'Colchón'),
-      h('p', { class: 'frase' }, 'Podrías vivir ', h('b', {}, `${col.meses.toFixed(1).replace('.', ',')} meses`), ' con tu efectivo'),
-      h('span', { class: 'sec' }, `${eurosRedondo(col.efectivo)} en cuentas · gastas ${eurosRedondo(col.gastoMedio)} al mes`)) : null,
-
-    ahorro ? h('section', { class: 'tarjeta insight', id: 'ahorro' }, h('h2', {}, 'Ahorro real'),
-      h('div', { class: 'reparto-ahorro' },
-        h('div', {}, h('span', { class: 'sec' }, 'Ahorras'), h('b', { class: ahorro.ahorro >= 0 ? 'ingreso' : 'rojo' }, eurosRedondo(ahorro.ahorro))),
-        h('div', {}, h('span', { class: 'sec' }, 'Invertido'), h('b', {}, eurosRedondo(ahorro.invertido))),
-        h('div', {}, h('span', { class: 'sec' }, 'En la cuenta'), h('b', {}, eurosRedondo(ahorro.enCuenta)))),
-      ahorro.invertido ? h('p', { class: 'sec' }, `${Math.round(ahorro.tasaInversion * 100)} % de lo que entra va a tu cartera`) : null,
-      barras(tasa.map((t) => ({ mes: t.mes, valor: t.ahorro, conDatos: t.conDatos })), { color: 'var(--verde)', etiqueta: 'Ahorro de los últimos 6 meses' })) : null,
-
-    tarjeta('Frente a tu media',
-      h('p', { class: 'sec' }, comp.meses ? `${MESES_LARGOS[m - 1]} frente a la media de ${comp.meses === 1 ? 'el mes anterior' : `los ${comp.meses} meses anteriores`}` : 'Aún no hay meses anteriores para comparar'),
-      h('div', { class: 'lista-compacta' }, comp.filas.slice(0, 6).map((f) => {
-        const c = mapa.get(f.id);
-        const sube = f.dif > 0;
-        const barra = h('span', { class: 'barra-comp' }, h('span', { class: 'lleno' }), h('span', { class: 'marca' }));
-        barra.firstChild.style.width = Math.round((f.ahora / maxComp) * 100) + '%';
-        barra.firstChild.style.background = c?.tinta || 'var(--sec)';
-        barra.lastChild.style.left = Math.round((f.media / maxComp) * 100) + '%';
-        return h('a', { class: 'fila comp', 'data-cat': f.id, href: `#/categoria/${f.id}/${mes}` }, icoCat(c),
-          h('span', { class: 'txt' }, h('span', { class: 'linea' }, h('span', { class: 'nom' }, c?.nombre || 'Otros'),
-            h('span', { class: 'variacion ' + (sube ? 'sube' : 'baja') }, f.pct === null ? 'nuevo' : `${sube ? '+' : '−'}${Math.abs(f.pct)} %`)), barra,
-            h('span', { class: 'sub' }, `${eurosRedondo(f.ahora)} · media ${eurosRedondo(f.media)}`)));
-      }))),
-
-    anterior ? h('section', { class: 'tarjeta insight', id: 'mismo-mes' }, h('h2', {}, `Frente a ${MESES_LARGOS[m - 1].toLowerCase()} de ${a - 1}`),
-      h('p', { class: 'frase' }, h('b', { class: anterior.delta > 0 ? 'rojo' : 'ingreso' }, `${anterior.delta > 0 ? '+' : '−'}${eurosRedondo(Math.abs(anterior.delta))}`),
-        ` (${eurosRedondo(anterior.gastos)} frente a ${eurosRedondo(anterior.gastosAntes)}${anterior.hastaDia ? `, hasta el día ${anterior.hastaDia}` : ''})`),
-      anterior.cambios.length ? h('div', { class: 'lista-compacta' }, anterior.cambios.map((x) => h('div', { class: 'linea' }, h('span', {}, mapa.get(x.categoria)?.nombre || 'Otros'),
-        h('span', { class: 'variacion ' + (x.delta > 0 ? 'sube' : 'baja') }, `${x.delta > 0 ? '+' : '−'}${eurosRedondo(Math.abs(x.delta))}`)))) : null) : null,
-
-    hayCartera ? h('a', { class: 'tarjeta fila', href: '#/patrimonio/inversiones', 'data-tono': 'morado' }, h('span', { class: 'icono' }, icono('M3.5 17 9.5 11l4 4 7-7.5M15 7.5h5.5V13')),
-      h('span', { class: 'txt' }, h('span', { class: 'nom' }, '¿Y si sigo así?'), h('span', { class: 'sub' }, 'Proyección de tu cartera y de tus objetivos')), icono('M9 5.5 15.5 12 9 18.5')) : null,
-
-    tarjeta('Tendencia',
-      h('select', { class: 'campo', 'aria-label': 'Categoría de la tendencia', onchange: (e) => { categoriaTendencia = e.target.value; refrescar(); } },
-        h('option', { value: '' }, 'Gasto total'), usadas.map((c) => h('option', { value: c.id, selected: c.id === categoriaTendencia }, c.nombre))),
-      barras(tend, { etiqueta: 'Gasto de los últimos 12 meses' })),
-
-    tarjeta('Cargos fijos al año',
-      subs.filas.length
-        ? [h('p', { class: 'frase' }, h('b', { id: 'subs-total' }, eurosRedondo(subs.total)), ' al año'),
-          h('div', { class: 'lista-compacta' }, subs.filas.slice(0, 6).map((r) => h('div', { class: 'linea' }, h('span', {}, r.nombre), h('span', { class: 'sec' }, `${eurosRedondo(r.alAño)}/año`))))]
-        : h('a', { class: 'enlace', href: '#/recurrentes' }, 'Confirma tus cargos fijos para verlo')),
-
-    tarjeta('Gasto hormiga',
-      hormiga.filas.length
-        ? [h('p', { class: 'frase' }, 'Pequeños gastos frecuentes: ', h('b', { id: 'hormiga-total' }, eurosRedondo(hormiga.total)), ' al año'),
-          h('div', { class: 'lista-compacta' }, hormiga.filas.slice(0, 5).map((f) => h('div', { class: 'linea' }, h('span', {}, `${f.nombre} · ${plural(f.veces, 'vez', 'veces')}`), h('span', { class: 'sec' }, `${eurosRedondo(f.alAño)}/año`))))]
-        : h('p', { class: 'sec' }, 'No hay gastos pequeños repetidos')),
-
-    tarjeta('Dónde más gastas',
-      h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Ordenar comercios' },
-        [['importe', 'Importe'], ['visitas', 'Visitas']].map(([id, t]) => h('button', { type: 'button', 'aria-pressed': String(topModo === id), onclick: () => { topModo = id; refrescar(); } }, t))),
-      h('p', { class: 'sec' }, 'Últimos 3 meses'),
-      h('div', { class: 'lista-compacta' }, (topModo === 'importe' ? top.porImporte : top.porVisitas).map((x, i) => h('div', { class: 'fila top' },
-        h('span', { class: 'puesto' }, i + 1), icoCat(mapa.get(x.categoria)),
-        h('span', { class: 'txt' }, h('span', { class: 'nom' }, x.nombre)),
-        h('span', { class: 'sec' }, topModo === 'importe' ? eurosRedondo(x.total) : plural(x.veces, 'vez', 'veces')))))),
-  );
+// Dietas por cobrar: las que están en camino y lo que suele tardar la empresa.
+async function pintarDietas(caja) {
+  const movs = await db.todos('movimientos');
+  const cats = new Map((await categorias()).map((c) => [c.id, c]));
+  const d = dietasPorCobrar(movs);
+  const { dietasPendientes } = await import('../calculos.js');
+  const { lista } = dietasPendientes(movs);
+  const { filaMovimiento } = await import('../ui.js');
+  poner(caja,
+    h('section', { class: 'destacado medio' }, h('span', { class: 'rotulo' }, 'Dietas en camino'),
+      h('span', { class: 'cifra num', id: 'dietas-total' }, eurosRedondo(d?.total || 0).replace(/\s?€$/, ''), h('small', {}, ' €')),
+      h('span', { class: 'detalle' }, d?.dias != null ? `La empresa suele tardar ${plural(d.dias, 'día')}` : 'Cuando llegue un reembolso, únelo desde su detalle')),
+    lista.length ? h('div', { class: 'lista' }, lista.map((m) => filaMovimiento(m, cats))) : h('p', { class: 'vacio' }, 'No hay dietas pendientes'));
 }

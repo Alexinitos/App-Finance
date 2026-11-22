@@ -43,7 +43,7 @@ export async function cargarEjemplo(hoy = new Date().toISOString().slice(0, 10))
   const listos = await categorizarNuevos(conSaldo);
   await db.guardarLote({ id: LOTE_EJEMPLO, creado: new Date().toISOString(), banco: 'ibercaja', fichero: 'datos de ejemplo', n: listos.length, desde: listos[0].fecha, hasta: listos[listos.length - 1].fecha }, listos);
   if ((await db.contar('presupuestos')) === 0) {
-    await db.guardar('presupuestos', { id: 'supermercado', importe: 30000, ejemplo: true }, { id: 'bar', importe: 6000, ejemplo: true }, { id: 'taxis', importe: 3000, ejemplo: true });
+    await db.guardar('presupuestos', { id: 'g:comida', importe: 36000, ejemplo: true }, { id: 'g:movilidad', importe: 3000, ejemplo: true });
   }
   return listos.length;
 }

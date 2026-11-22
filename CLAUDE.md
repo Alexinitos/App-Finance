@@ -16,12 +16,15 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - `app/` es lo único publicado. `index.html` + `estilos.css` + módulos ES en `app/js/`; cada pantalla en `app/js/pantallas/` y se carga al entrar en ella.
 - Datos: `db.js` (IndexedDB, esquema 5 con `operaciones` y `precios`, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
 - Importación: `xlsx.js` + `zip.js` y `csv.js` (sin librerías) → perfiles de banco en `perfiles/` (Ibercaja .xlsx, Trade Republic .csv sin saldo: se calcula) → `saldos.js` → `importar.js`. Nombres de banco en `bancos.js`.
+- Categorías en dos niveles (v2.4): grupos en `ajustes.grupos` (Ingresos, 6 de gasto, Ahorro e inversión, Fuera), cada categoría con `grupo` = id; el color lo da el grupo. Presupuesto por grupo en `presupuestos` con id `g:<grupo>` (`presupuestoGrupos` en `calculos.js`). `migrarGrupos()` en `clasificador.js` al arrancar (también con copias antiguas). Editor en `editorCategorias.js`.
+- Marcas del movimiento: `dieta` (B-125, no cuenta como gasto; el reembolso lleva `dietas: [ids]`), `mesCuenta` (B-128, `fechaCuenta()`), `provisional` (Apple Pay). Reglas con `cuenta` valen solo para esa cuenta (B-127).
 - Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas fijas y luego mezcla de fuentes con probabilidad) con `biblioteca.js` (marcas comunes), la biblioteca personal del Excel y `modelo.js` (bayesiano ingenuo que se reentrena con lo confirmado); `clasificador.js` conecta con la base de datos y guarda el aprendizaje (acierto por fuente y umbral para el 95 %); `medir.js` mide el acierto hacia atrás con lo confirmado. Fuentes con evidencia: tu Excel, historial, marcas comunes, MCC, importe fijo, persona (Bizum y transferencias) y modelo.
 - Pagos con Apple Pay: `apuntes.js` (apunte provisional desde `#/apunte?…` de un atajo del iPhone y casado al importar; pantalla pendiente de diseño, enlace sin activar).
 - Gastos compartidos y devoluciones: `compartidos.js` (tu parte, te deben, Bizum recibido ↔ gasto reciente).
-- Cálculos puros: `calculos.js`, `analisis.js`, `decidir.js` (gastar al día, fin de mes, avisos, colchón, ahorro real, mismo mes), `recurrentes.js`, `patrimonio.js`, `inversiones.js` (posiciones, TIR, evolución, proyección), `ia.js`.
+- Cálculos puros: `perspectivas.js` (ritmo, equilibrio, frente a otros meses, «llama la atención»), `calculos.js`, `analisis.js`, `decidir.js` (gastar al día, fin de mes, avisos, colchón, ahorro real, mismo mes), `recurrentes.js`, `patrimonio.js`, `inversiones.js` (posiciones, TIR, evolución, proyección), `ia.js`.
 - Precios: `worker/index.js` (Worker de Cloudflare, solo `/api/precios`; fuente pública con caché) y `precios.js` en la app (como mucho 1 vez por hora; sin conexión, lo guardado).
 - Estilo: tokens en `estilos.css` (claro = opción A, oscuro = opción B; colores de categoría como variables `--c-<color>-f/t`); letra Plus Jakarta Sans incluida en `app/fuentes/` (OFL).
+- Motions: `motion.js` es la biblioteca del usuario copiada tal cual; las piezas comunes del estilo (segmentado, hojas, gráfica de ritmo) están en `ui.js`.
 - `sw.js`: caché por versión (`finanzas-vX.Y.Z`) con todos los ficheros; aviso de versión nueva en la app.
 
 ## Método
@@ -51,13 +54,17 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - 02-11-2026 · Precios de la cartera a través de la propia web (`/api/precios`); solo salen ISIN o símbolos (usuario).
 - 21-11-2026 · B-080 (Compartir en Android) descartado; nada de open banking: buscar automatizar la extracción de otra forma, quizá con Atajos de iPhone (usuario).
 - 21-11-2026 · La simplificación de pantallas se decide en la conversación de diseño (usuario).
+- 22-11-2026 · v2.4 programada en la conversación de diseño: mapa de B con el Análisis de A, 6 grupos de gasto, Movimientos B, Presupuesto A, Inicio ligero, barra flotante (usuario).
+- 22-11-2026 · Se admite `app/js/motion.js`, la biblioteca de motions del propio usuario, como excepción a «sin librerías» (usuario).
+- 22-11-2026 · Dietas: marca sobre la categoría, no categoría; la cuenta de origen es pista para categorizar (usuario).
 - 01-11-2026 · Lecciones de Fitness no adoptadas: «+» flotante y quitar colores por categoría.
 
 ## Preguntas abiertas
 - Workers Builds: cada push a `main` lanza 2 o 3 builds; uno publica bien y los demás fallan (desde la v0.7, no bloquea). Para quitar el aviso rojo hace falta el registro de un build fallido y los ajustes de Builds en Cloudflare.
 - Natixis: qué producto es y qué fichero permite descargar.
 - Comprobar el acierto real de la categorización (B-016) en Ajustes › Aprendizaje cuando estén revisados agosto a octubre.
-- Pendiente de diseño: simplificación de pantallas (B-121), marca de movimientos provisionales y pasos del atajo (B-119), aviso de qué falta por importar (B-117), pegar movimientos (B-118).
+- Apple Pay (B-119): en iPhone el atajo abre el enlace en Safari, que guarda aparte de la app instalada; probarlo y, si no se ve en la app instalada, buscar otra vía.
+- B-117: estado por banco en Importar.
 
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".

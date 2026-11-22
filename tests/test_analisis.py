@@ -66,7 +66,7 @@ def test_pestana_analisis(pagina):
       await db.guardar('movimientos', ...movs.map((m) => ({ ...m, revisado: true })));
     }""", movs())
     pagina.get_by_role("link", name="Análisis").click()
-    ir(pagina, "analisis/2026-10")
+    ir(pagina, "analisis/todos/2026-10")
     expect(pagina.locator('.fila.comp[data-cat="restaurante"] .variacion')).to_have_text("+50 %")
     expect(pagina.locator("#tasa-ahorro")).to_have_text("82 %")
     expect(pagina.locator("#hormiga-total")).to_have_text("138 €")

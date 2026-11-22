@@ -11,7 +11,9 @@ export async function estado() {
   const cats = await categorias();
   const tipos = new Map(cats.map((c) => [c.id, c.tipo]));
   const movs = await db.todos('movimientos');
-  const decisiones = new Map((await db.todos('recurrentes')).map((r) => [r.id, r.estado]));
+  const guardadas = await db.todos('recurrentes');
+  const decisiones = new Map(guardadas.map((r) => [r.id, r.estado]));
+  const marcaSusc = new Map(guardadas.filter((r) => typeof r.suscripcion === 'boolean').map((r) => [r.id, r.suscripcion]));
   const vistos = new Set((await db.obtener('ajustes', 'avisosVistos'))?.valor || []);
   const det = detectar(movs, tipos);
   const aprobados = det.filter((r) => decisiones.get(r.id) === 'aprobado');
@@ -20,7 +22,20 @@ export async function estado() {
     ...aprobados.filter((r) => r.subida).map((r) => ({ id: `subida:${r.id}:${r.ultimaFecha}`, tipo: 'subida', r })),
     ...inusuales(movs, hoyISO()),
   ].filter((a) => !vistos.has(a.id));
-  return { aprobados, candidatos, avisos, mapa: mapaCategorias(cats), vistos };
+  // B-131: suscripción como marca (sin cambiar la categoría). Por defecto, las de apps, IA, ocio digital y gimnasio,
+  // y lo del grupo de ocio de hasta 30 € al mes; se puede cambiar en Análisis › Fijos.
+  const porId = mapaCategorias(cats);
+  for (const r of aprobados) {
+    const c = porId.get(r.categoria);
+    r.suscripcion = marcaSusc.has(r.id) ? marcaSusc.get(r.id) : r.importe < 0 && (['ia', 'apple', 'netflix', 'gimnasio'].includes(r.categoria) || (c?.grupo === 'ocio' && -r.importe <= 3000));
+  }
+  const suscripciones = new Set(aprobados.filter((r) => r.suscripcion).flatMap((r) => r.ids || []));
+  return { aprobados, candidatos, avisos, mapa: porId, vistos, suscripciones };
+}
+
+export async function marcarSuscripcion(id, valor) {
+  const r = await db.obtener('recurrentes', id);
+  await db.guardar('recurrentes', { ...(r || { id, estado: 'aprobado' }), suscripcion: valor });
 }
 
 export async function descartarAviso(id) {
@@ -39,13 +54,16 @@ export function textoAviso(a) {
   return [a.tipo === 'comercio' ? `${a.mov.nombre}: más caro de lo normal` : `Gasto alto: ${a.mov.nombre}`, `${euros(-a.mov.importe)} · lo normal ${euros(Math.round(a.normal))} · ${nombreDia(a.mov.fecha)}`];
 }
 
-export async function pintar(raiz) {
+export async function pintar(raiz, _params = [], { embebido = false } = {}) {
   const { aprobados, candidatos, avisos, mapa } = await estado();
   const decidir = (r, estadoNuevo) => async () => { await db.guardar('recurrentes', { id: r.id, estado: estadoNuevo, nombre: r.nombre }); refrescar(); };
 
+  // B-131: marca de suscripción en cada cargo fijo (se puede quitar o poner).
+  const botonSusc = (r) => h('button', { type: 'button', class: 'marca susc boton-marca', 'aria-pressed': String(!!r.suscripcion), 'aria-label': `${r.nombre}: suscripción`,
+    onclick: async () => { await marcarSuscripcion(r.id, !r.suscripcion); refrescar(); } }, icono('M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4'), 'suscripción');
   poner(raiz,
-    h('a', { class: 'enlace', href: '#/ajustes' }, '‹ Ajustes'),
-    h('h1', {}, 'Cargos fijos', info('Se detectan solos a partir de 2 o 3 repeticiones con importe y fecha parecidos.')),
+    embebido ? null : h('a', { class: 'enlace', href: '#/ajustes' }, '‹ Ajustes'),
+    embebido ? null : h('h1', {}, 'Cargos fijos', info('Se detectan solos a partir de 2 o 3 repeticiones con importe y fecha parecidos.')),
     avisos.length ? [h('div', { class: 'dia' }, 'Avisos'), h('div', { class: 'lista' }, avisos.map((a) => {
       const [t, sub] = textoAviso(a);
       const ic = h('span', { class: 'icono' }, icono('M12 8v5M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z'));
@@ -61,7 +79,7 @@ export async function pintar(raiz) {
     h('div', { class: 'dia' }, 'Cargos fijos'),
     aprobados.length ? h('div', { class: 'lista' }, aprobados.map((r) =>
       h('div', { class: 'fila fijo' }, icoCat(mapa.get(r.categoria)),
-        h('span', { class: 'txt' }, h('span', { class: 'nom' }, r.nombre), h('span', { class: 'sub' }, `${PERIODO[r.periodo]} · próximo ${nombreDia(r.proxima)}`)),
+        h('span', { class: 'txt' }, h('span', { class: 'nom' }, r.nombre), h('span', { class: 'sub' }, r.importe < 0 ? botonSusc(r) : null, `${PERIODO[r.periodo]} · próximo ${nombreDia(r.proxima)}`)),
         h('span', { class: 'imp' + (r.importe > 0 ? ' ingreso' : '') }, r.importe < 0 ? euros(-r.importe) : euros(r.importe, { signo: true })),
         h('button', { type: 'button', class: 'enlace', 'aria-label': `Quitar ${r.nombre}`, onclick: decidir(r, 'descartado') }, '×'))))
       : h('p', { class: 'vacio' }, candidatos.length ? 'Confirma arriba los que sean fijos' : 'Aún no hay suficientes meses para detectarlos'),

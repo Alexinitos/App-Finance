@@ -78,12 +78,17 @@ export function categorizar(m, ctx) {
   const destino = ctx.unir?.get(com0.clave);
   const com = destino ? { ...com0, clave: destino, nombre: ctx.alias?.get(destino) || com0.nombre } : com0;
   const nombre = ctx.alias?.get(com.clave) || com.nombre;
-  const r = (categoria, confianza, motivo) => ({ comercio: com.clave, nombre, categoria, confianza, motivo });
+  // B-125/B-126: lo que sueles marcar como dieta con esta cuenta y este comercio (o en esta cuenta en general).
+  const dieta = sugerirDieta(ctx, m.banco, com.clave);
+  const r = (categoria, confianza, motivo) => ({ comercio: com.clave, nombre, categoria, confianza, motivo, dieta });
   const CON = String(m.concepto || '').toUpperCase();
 
   // Reglas del usuario: primero las de rango de importe que encajan, luego la general.
   if (!com.persona) {
-    const rus = ctx.reglas.filter((x) => x.origen === 'usuario' && x.clave === com.clave);
+    // B-127: una regla puede valer solo para una cuenta; la de esa cuenta gana a la general.
+    const todas = ctx.reglas.filter((x) => x.origen === 'usuario' && x.clave === com.clave && (!x.cuenta || x.cuenta === m.banco));
+    const propias = todas.filter((x) => x.cuenta);
+    const rus = propias.length ? propias : todas;
     const abs = Math.abs(m.importe);
     const conRango = (x) => x.importeMin != null || x.importeMax != null;
     const ru = rus.filter(conRango).find((x) => (x.importeMin ?? 0) <= abs && abs <= (x.importeMax ?? Infinity)) || rus.find((x) => !conRango(x));
@@ -122,6 +127,14 @@ export function categorizar(m, ctx) {
       const total = [...h.values()].reduce((x, y) => x + y, 0);
       const dist = [...h.entries()].map(([c, n]) => [c, n / total]);
       fuentes.push(['historial', dist, total >= 2 ? 0.95 : 0.88]);
+    }
+    // B-126: lo confirmado con la misma cuenta pesa más que el historial general cuando difiere.
+    const hc = m.banco ? ctx.porCuenta?.get(m.banco + '|' + com.clave) : null;
+    if (hc && h) {
+      const total = [...hc.values()].reduce((x, y) => x + y, 0);
+      const general = [...h.entries()].sort((x, y) => y[1] - x[1])[0][0];
+      const propia = [...hc.entries()].sort((x, y) => y[1] - x[1])[0][0];
+      if (propia !== general) fuentes.push(['cuenta', [...hc.entries()].map(([c, n]) => [c, n / total]), total >= 2 ? 0.97 : 0.9]);
     }
     // La biblioteca común (genérica) solo cuenta si no hay historial tuyo y no contradice tu biblioteca.
     let comun = h ? null : buscar(com.clave, BIBLIOTECA_COMUN);
@@ -210,13 +223,21 @@ export const claveFija = (com, importe) => (com.persona ? 'p:' + clavePersona(co
 // Lo confirmado que alimenta historial, personas e importes fijos. Se puede ir añadiendo de uno en uno
 // (la medición hacia atrás lo usa así).
 export function memoria() {
-  return { historial: new Map(), personas: new Map(), fijos: new Map() };
+  return { historial: new Map(), personas: new Map(), fijos: new Map(), porCuenta: new Map(), dietas: new Map() };
 }
 export function recordar(mem, m) {
   if (!m.revisado || !m.categoria || m.partes?.length) return;
   const com = normalizarComercio(m.descripcion, m.concepto);
   const sumar = (mapa, k, cat) => { const c = mapa.get(k) || mapa.set(k, new Map()).get(k); c.set(cat, (c.get(cat) || 0) + 1); };
-  if (m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio)) sumar(mem.historial, m.comercio, m.categoria);
+  if (m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio)) {
+    sumar(mem.historial, m.comercio, m.categoria);
+    if (m.banco) sumar(mem.porCuenta, m.banco + '|' + m.comercio, m.categoria);
+  }
+  // B-125: veces marcado como dieta por cuenta+comercio y por cuenta (solo gastos).
+  if (m.banco && m.importe < 0) for (const k of [m.banco + '|' + (m.comercio || ''), m.banco]) {
+    const d = mem.dietas.get(k) || mem.dietas.set(k, { si: 0, n: 0 }).get(k);
+    d.n++; if (m.dieta) d.si++;
+  }
   if (com.persona) sumar(mem.personas, clavePersona(com.persona), m.categoria);
   if (m.fecha) {
     const k = claveFija(com.persona ? com : { clave: m.comercio || com.clave }, m.importe);
@@ -232,10 +253,22 @@ export function memoriaDe(movimientos) {
 
 export const historialDe = (movimientos) => memoriaDe(movimientos).historial;
 
+// B-125: propone marcar dieta si con esta cuenta y comercio lo marcas casi siempre; si el comercio es nuevo
+// en la cuenta, si en esa cuenta lo habitual (de lo pagado en comida) es dieta.
+export function sugerirDieta(ctx, banco, clave) {
+  if (!banco || !ctx.dietas) return false;
+  const c = ctx.dietas.get(banco + '|' + clave);
+  if (c && c.n >= 2) return c.si / c.n >= 0.6;
+  const b = ctx.dietas.get(banco);
+  return !!b && b.n >= 3 && b.si / b.n >= 0.5;
+}
+
 // Aplica el resultado a un movimiento. Solo la confianza alta asigna categoría.
 export function aplicar(m, res) {
   const out = { ...m, comercio: res.comercio, nombre: res.nombre, confianza: res.confianza, motivo: res.motivo,
     prob: res.prob ?? null, probs: res.probs || [], fuentes: res.fuentes || {} };
+  // La dieta solo se propone en gastos sin revisar; se confirma en Revisar.
+  if (!m.revisado && m.importe < 0) out.dietaSugerida = !!res.dieta;
   if (res.confianza === 'alta') { out.categoria = res.categoria; out.sugerencia = null; }
   else { out.categoria = null; out.sugerencia = res.categoria; }
   return out;

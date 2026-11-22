@@ -91,8 +91,8 @@ def test_aprende_al_confirmar(pagina, tmp_path):
     assert pagina.inner_text(".comercio") == "Supermercado Ejemplo"
     assert pagina.inner_text(".cuenta") == "1 de 3"
     pagina.get_by_role("button", name="Otra categoría").click()
-    pagina.get_by_role("dialog", name="Elige categoría").get_by_role("button", name="Supermercado").click()
-    assert pagina.get_by_role("switch", name="Recordar para Supermercado Ejemplo").is_checked()
+    pagina.get_by_role("dialog", name="Otra categoría").get_by_role("button", name="Supermercado").click()
+    assert pagina.get_by_role("group", name="Recordar").get_by_role("button", name="Siempre").get_attribute("aria-pressed") == "true"
     pagina.get_by_role("button", name="Confirmar 2").click()
     expect(pagina.locator(".toast.visible")).to_contain_text("2 movimientos en Supermercado")
     # Las dos compras iguales van en un grupo: quedan 2 grupos (teléfono y Bizum).
