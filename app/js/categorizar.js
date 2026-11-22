@@ -16,7 +16,9 @@ const PISTAS_COMERCIO = [
   [/\b(PARKING|APARCAMIENTO|ITV|GASOLINERA|PLENERGY|REPSOL|CEPSA|MOEVE|BP|SHELL|GALP|PETRONOR|ESTACION|AUTOPISTA|PEAJE)\b/, 'coche'],
   [/\b(HELADERIA|OBRADOR|PANADERIA|BOULANGERIE|PASTELERIA|KIOSKO|KIOSCO|ALIMENTACION|SUPERETTE|EPICERIE)\b/, 'tiendas'],
   [/\b(HOTEL|HOSTAL|APARTAMENTOS|CAMPING)\b/, 'viajes-alojamiento'],
-  [/\b(FARMACIA|PHARMACIE|OPTICA|CLINICA|DENTAL)\b/, 'otros'],
+  [/\b(FARMACIA|PHARMACIE|OPTICA|CLINICA|DENTAL|FISIOTERAPIA)\b/, 'salud'],
+  [/\b(FERRETERIA|BRICO|BRICOLAJE)\b/, 'mantenimiento'],
+  [/\b(LIBRERIA|ACADEMIA|AUTOESCUELA)\b/, 'formacion'],
   [/\b(PELUQUERIA|BARBER|BARBERIA|COIFFURE|HAIR)\b/, 'peluqueria'],
 ];
 
@@ -136,8 +138,15 @@ export function categorizar(m, ctx) {
       const propia = [...hc.entries()].sort((x, y) => y[1] - x[1])[0][0];
       if (propia !== general) fuentes.push(['cuenta', [...hc.entries()].map(([c, n]) => [c, n / total]), total >= 2 ? 0.97 : 0.9]);
     }
-    // La biblioteca común (genérica) solo cuenta si no hay historial tuyo y no contradice tu biblioteca.
-    let comun = h ? null : buscar(com.clave, BIBLIOTECA_COMUN);
+    // B-142: comercio parecido a uno que ya categorizaste (variantes: número de tienda, ciudad, nombre cortado).
+    const par = h ? null : parecido(com.clave, ctx.historial);
+    if (par) {
+      const total = [...par.cats.values()].reduce((x, y) => x + y, 0);
+      fuentes.push(['parecido', [...par.cats.entries()].map(([c, n]) => [c, n / total]), 0.5 + 0.4 * par.sim]);
+    }
+    // La biblioteca común (genérica) solo cuenta si no hay historial tuyo (ni un comercio tuyo muy parecido)
+    // y no contradice tu biblioteca.
+    let comun = h || (par && par.sim >= 0.7) ? null : buscar(com.clave, BIBLIOTECA_COMUN);
     if (comun && personal && comun.categoria !== personal.categoria) comun = null;
     if (comun) fuentes.push(['comun', [[comun.categoria, 1]], comun.clave === com.clave || comun.clave.length >= 5 ? 0.93 : 0.7]);
   }
@@ -153,21 +162,18 @@ export function categorizar(m, ctx) {
     const total = [...per.values()].reduce((x, y) => x + y, 0);
     fuentes.push(['persona', [...per.entries()].map(([c, n]) => [c, n / total]), total >= 3 ? 0.7 : 0.5]);
   }
+  // B-141: palabra del nombre que dice el tipo de comercio (PELUQUERIA, FARMACIA, GASOLINERA…). Antes solo contaba
+  // si no había nada más; ahora es una fuente (cuyo peso se ajusta sola), salvo que ya lo hayas categorizado tú.
+  if (!com.persona && !ctx.historial.get(com.clave)) {
+    const tipo = PISTAS_COMERCIO.find(([re]) => re.test(com.clave));
+    if (tipo) fuentes.push(['nombre', [[tipo[1], 1]], 0.65]);
+  }
   // Código de comercio de la tarjeta (MCC), cuando el banco lo da.
   const porMcc = categoriaMcc(m.mcc);
   if (porMcc && !com.persona) fuentes.push(['mcc', [[porMcc, 1]], 0.8]);
   if (ctx.modelo && ctx.modelo.n >= 30) {
     const dist = predecir(ctx.modelo, { ...m, comercio: com.clave });
     if (dist.length) fuentes.push(['modelo', dist.slice(0, 6), 0.75]);
-  }
-  if (!fuentes.length && !com.persona) {
-    // Parecido: primera palabra (4+ letras) igual a la de un comercio ya confirmado.
-    const p = com.clave.split(' ')[0];
-    if (p.length >= 4) {
-      for (const [clave, cats] of ctx.historial) {
-        if (clave.split(' ')[0] === p) { fuentes.push(['parecido', [[[...cats.entries()].sort((x, y) => y[1] - x[1])[0][0], 1]], 0.35]); break; }
-      }
-    }
   }
   if (!fuentes.length) {
     let pista = null;
@@ -179,6 +185,44 @@ export function categorizar(m, ctx) {
   }
   if (!fuentes.length) return { ...r(null, null, 'ninguno'), probs: [], fuentes: {} };
   return combinar(fuentes, ctx, r);
+}
+
+// B-142: parecido por trozos de 3 letras (índice invertido que se va completando con el historial).
+const trozos = (clave) => {
+  const t = new Set();
+  for (const w of clave.split(' ')) {
+    if (w.length < 3 || /\d/.test(w)) continue;
+    const x = ` ${w} `;
+    for (let i = 0; i + 3 <= x.length; i++) t.add(x.slice(i, i + 3));
+  }
+  return t;
+};
+const indices = new WeakMap();
+export function parecido(clave, historial, minimo = 0.6) {
+  if (!historial?.size) return null;
+  let ix = indices.get(historial);
+  if (!ix) indices.set(historial, (ix = { claves: new Set(), por: new Map(), tam: new Map() }));
+  if (ix.claves.size !== historial.size) {
+    for (const k of historial.keys()) {
+      if (ix.claves.has(k)) continue;
+      ix.claves.add(k);
+      const t = trozos(k);
+      ix.tam.set(k, t.size);
+      for (const g of t) (ix.por.get(g) || ix.por.set(g, []).get(g)).push(k);
+    }
+  }
+  const mios = trozos(clave);
+  if (mios.size < 3) return null;
+  const comunes = new Map();
+  for (const g of mios) for (const k of ix.por.get(g) || []) if (k !== clave) comunes.set(k, (comunes.get(k) || 0) + 1);
+  let mejor = null;
+  for (const [k, n] of comunes) {
+    if (ix.tam.get(k) < 6) continue; // claves muy cortas («BAR») estarían contenidas en casi todo
+    // Media de Jaccard y de cuánto del comercio conocido está dentro del nuevo (la ciudad o el número no penalizan tanto).
+    const sim = (n / (mios.size + ix.tam.get(k) - n) + n / ix.tam.get(k)) / 2;
+    if (sim >= minimo && (!mejor || sim > mejor.sim)) mejor = { clave: k, sim };
+  }
+  return mejor ? { ...mejor, cats: historial.get(mejor.clave) } : null;
 }
 
 // Peso de cada fuente según su acierto con lo que has confirmado (media con un previo de 85 %).

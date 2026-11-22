@@ -28,6 +28,7 @@ export function medir(movimientos, base = {}) {
   let modelo = null;
   const umbral = base.aprendizaje?.umbral ?? 0.85;
   const porFuente = {};
+  const confusiones = new Map(); // «real → propuesta · fuente» de los fallos, para ver dónde se equivoca
   const muestras = [];
   let asignados = 0;
   let aciertosAsignados = 0;
@@ -43,6 +44,7 @@ export function medir(movimientos, base = {}) {
     if (res.categoria) {
       const f = porFuente[res.motivo] || (porFuente[res.motivo] = { a: 0, t: 0 });
       f.t++; if (ok) f.a++;
+      if (!ok) { const k = `${m.categoria}→${res.categoria}·${res.motivo}`; confusiones.set(k, (confusiones.get(k) || 0) + 1); }
       muestras.push([prob, ok]);
     }
     if (ok) aciertos++;
@@ -58,5 +60,15 @@ export function medir(movimientos, base = {}) {
     aciertoPropuesta: aciertos / (conf.length - inicio),                 // la primera propuesta, asignada o no
     porFuente,
     umbralSugerido: calcularUmbral(muestras),
+    confusiones: [...confusiones].sort((a, b) => b[1] - a[1]).slice(0, 10),
+    muestras, // [probabilidad, acertó] de cada propuesta: con ellas se recalcula todo para otro umbral
   };
+}
+
+// B-143: lo asignado solo y su acierto con otro umbral, sin repetir la medición.
+export function conUmbral(medida, umbral) {
+  if (!medida) return null;
+  const sobre = medida.muestras.filter(([p]) => p >= umbral);
+  const ok = sobre.filter(([, a]) => a).length;
+  return { ...medida, asignados: sobre.length, cobertura: sobre.length / medida.n, acierto: sobre.length ? ok / sobre.length : null };
 }

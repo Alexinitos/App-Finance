@@ -58,7 +58,7 @@ def test_motor_por_capas(pagina):
         mov("OCT  . BENEF: PEPA RUIZ LOPEZ", "TRANSFERENCIA OTRA ENTIDAD", -20000),
         mov(". ORDEN: PEPA RUIZ LOPEZ", "TRANSFERENCIA OTRA ENTIDAD", 10000),
         mov("PISO  . BENEF: JUAN NADIE", "TRANSFERENCIA OTRA ENTIDAD", -90000),           # pista
-        mov("CAFE DE LA ESQUINA"),                                    # pista por nombre
+        mov("CAFE DE LA ESQUINA"),                                    # palabra del nombre (v2.6: fuente, no último recurso)
         mov("COMERCIO RARO"),                                          # nada
         mov("PANADERIA LUZ"),                                          # historial confirmado manda
     ]
@@ -73,7 +73,7 @@ def test_motor_por_capas(pagina):
         ["traspaso", "alta", "traspaso"],
         ["traspaso", "alta", "traspaso"],
         ["alquiler", "baja", "pista"],
-        ["bar", "baja", "pista"],
+        ["bar", "media", "nombre"],
         [None, None, "ninguno"],
         ["supermercado", "alta", "historial"],
     ]

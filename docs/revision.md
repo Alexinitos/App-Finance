@@ -134,3 +134,21 @@ Pendiente o a vigilar:
 - Barrido de 18 pantallas con datos de ejemplo (nuevas: Bienvenida, asistente) a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
 - Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.5.0`, con `asistente.js` y su pantalla).
 - Salud financiera: verificadas en sus fuentes la escala del CFPB (10 preguntas, 0–100, sin cortes) y las cifras de Finanzas para todos (colchón de 3 a 6 meses; deudas por debajo del 40 % de los ingresos). El FinHealth Score no se pudo verificar: su web bloquea las lecturas automáticas.
+
+# Revisión v2.6.0 (22-11-2026) — clasificación que acierta más
+- Hechos: B-140 a B-145; B-137 (segunda ronda de salud financiera, solo plan).
+- 129 pruebas automáticas en verde (+3 en `test_v26.py` con el banco de pruebas difícil) y la de rendimiento.
+- Clasificación, con datos inventados difíciles (semilla 11):
+  - asignado solo del 68,8 % al 79,2 %;
+  - acierto en lo asignado, al menos el 95 %;
+  - primera propuesta acertada del 80,6 % al 83,2 %.
+  - Detalle y lo descartado en `docs/plan_v2.6.md`.
+- Hallazgo corregido: la biblioteca común no conocía las categorías de la v2.4. Farmacias y ópticas iban a Otros (Salud), IKEA y bricolaje a Otros (Hogar) y las aseguradoras a Hogar (Seguros).
+- Hallazgo corregido: las palabras del nombre (PELUQUERÍA, GASOLINERA…) solo contaban si no había nada más, y en cuanto el modelo opinaba se ignoraban. Ahora son una fuente, salvo que ya hayas categorizado ese comercio.
+- Hallazgo corregido: «BAR X ZARAGOZA» y «BAR X» no se reconocían como el mismo sitio y mandaba la biblioteca genérica. Los parecidos usan la media de Jaccard y de contención por trozos de 3 letras, y no cuentan claves muy cortas.
+- Cambio de comportamiento: hasta 50 confirmaciones propias registradas, el umbral para asignar sola sale de la medición hacia atrás. Se recalcula al importar y al abrir Ajustes › Aprendizaje.
+- Pruebas actualizadas por cambios buscados: una cafetería pasa de «pista baja» a «palabra del nombre, confianza media», y el acierto medido con datos fáciles es del 99 % (antes 100 %) porque el umbral calibrado asigna más.
+- Prueba intermitente nueva: `test_sin_zoom_y_campos_de_16px` falló una vez en la batería completa y pasa sola. Se suma a `test_recientes_en_el_selector`.
+- Rendimiento con CPU×4: arranque 123–144 ms · Análisis 164–172 ms · Aprendizaje 349–457 ms (antes 292–348; la búsqueda de parecidos cuesta algo).
+- Barrido de 18 pantallas a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.6.0`).
