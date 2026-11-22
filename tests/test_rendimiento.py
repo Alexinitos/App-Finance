@@ -1,5 +1,5 @@
 """B-073: presupuesto de rendimiento. 3 años de datos simulados (≈ 6.600 movimientos) con la CPU 4 veces más lenta.
-Mediana de 3 rondas. Presupuestos: arranque hasta ver Inicio y pantallas pesadas (Análisis; Ajustes › Aprendizaje, que mide el acierto hacia atrás)."""
+Mediana de 3 rondas. Presupuestos: arranque hasta ver Inicio y pantallas pesadas (Análisis; Ajustes › Aprendizaje, que mide el acierto hacia atrás; Salud financiera)."""
 import statistics
 import time
 
@@ -34,7 +34,7 @@ def test_presupuesto_de_rendimiento(navegador, servidor):
     p.evaluate(GENERAR, 3 * 365 * 6)
     cdp = ctx.new_cdp_session(p)
     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
-    arranques, pesadas, aprendizaje = [], [], []
+    arranques, pesadas, aprendizaje, salud = [], [], [], []
     for _ in range(3):
         t = time.perf_counter()
         p.goto(servidor + "/index.html#/inicio")
@@ -48,7 +48,11 @@ def test_presupuesto_de_rendimiento(navegador, servidor):
         p.goto(servidor + "/index.html#/ajustes/aprendizaje")
         p.locator('body[data-ruta="#/ajustes/aprendizaje"]').wait_for(state="attached")
         aprendizaje.append((time.perf_counter() - t) * 1000)
-    a, b, c = statistics.median(arranques), statistics.median(pesadas), statistics.median(aprendizaje)
-    print(f"\nArranque {a:.0f} ms (≤ {ARRANQUE_MS}) · Análisis {b:.0f} ms (≤ {PESADA_MS}) · Aprendizaje {c:.0f} ms (≤ {PESADA_MS})")
+        t = time.perf_counter()
+        p.goto(servidor + "/index.html#/salud")
+        p.locator('body[data-ruta="#/salud"]').wait_for(state="attached")
+        salud.append((time.perf_counter() - t) * 1000)
+    a, b, c, d = statistics.median(arranques), statistics.median(pesadas), statistics.median(aprendizaje), statistics.median(salud)
+    print(f"\nArranque {a:.0f} ms (≤ {ARRANQUE_MS}) · Análisis {b:.0f} ms (≤ {PESADA_MS}) · Aprendizaje {c:.0f} ms (≤ {PESADA_MS}) · Salud {d:.0f} ms (≤ {PESADA_MS})")
     ctx.close()
-    assert a <= ARRANQUE_MS and b <= PESADA_MS and c <= PESADA_MS
+    assert a <= ARRANQUE_MS and b <= PESADA_MS and c <= PESADA_MS and d <= PESADA_MS

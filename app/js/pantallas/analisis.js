@@ -141,7 +141,7 @@ export async function pintar(raiz, [vista = 'mes', ...resto] = []) {
 
   // B-148: tarjeta de salud financiera (se rellena justo después de pintar, para no frenar la pantalla).
   const tarjetaSalud = h('a', { class: 't tarjeta-salud', href: '#/salud/analisis', id: 'tarjeta-salud', hidden: true });
-  import('../saludDatos.js').then((m) => m.resumenSalud(hoy)).then((r) => {
+  setTimeout(() => import('../saludDatos.js').then((m) => m.resumenSalud(hoy)).then((r) => {
     const color = { bien: 'var(--verde)', atencion: 'var(--c-ocre-t)', mal: 'var(--rojo)' };
     const nombre = { bien: 'Bien', atencion: 'Atención', mal: 'Mal' };
     const mesAntes = MESES_LARGOS[(Number(hoy.slice(5, 7)) + 10) % 12].toLowerCase();
@@ -155,7 +155,7 @@ export async function pintar(raiz, [vista = 'mes', ...resto] = []) {
           r.dif == null ? null : h('span', { class: 'sec num' }, r.dif === 0 ? `Igual que en ${mesAntes}` : `${r.dif > 0 ? '▲' : '▼'} ${Math.abs(r.dif)} desde ${mesAntes}`)), icono(SIGUE));
     }
     tarjetaSalud.hidden = false;
-  }).catch(() => {});
+  }).catch(() => {}), 0); // después de colocar la pantalla
 
   poner(raiz, cab, seg, tarjetaSalud, fin, frente, ahorro, atencion, etq('Todos los análisis'), todos);
 }
