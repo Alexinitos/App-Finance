@@ -39,7 +39,13 @@ const I = {
   grafica: 'M3.5 17 9.5 11l4 4 7-7.5M15 7.5h5.5V13',
   flechas: 'M5 8h13l-3-3M19 16H6l3 3',
   balanza: 'M12 4v16M5 20h14M6 8h12M6 8l-3 6a3 3 0 0 0 6 0L6 8ZM18 8l-3 6a3 3 0 0 0 6 0l-3-6Z',
+  persona: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20a7.5 7.5 0 0 1 15 0',
+  salud: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10ZM12 9v5M9.5 11.5h5',
+  libro: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15ZM4 20.5A2.5 2.5 0 0 0 6.5 23H20',
+  escudo: 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z',
+  regalo: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3-5-1s3 1 5 1c2 0 5 1 5-1s-3.5-2-5 1',
 };
+export const ICONOS_CAT = I;
 
 // v2.2: colores como variables CSS (cambian solos con el tema). LEGADO traduce los colores guardados antes.
 const COLORES = ['verde', 'azul', 'naranja', 'morado', 'rosa', 'gris', 'ocre', 'turquesa'];
@@ -52,51 +58,85 @@ export function conTonos(c) {
   return n ? { ...c, fondo: C[n][0], tinta: C[n][1] } : c;
 }
 
-// [id, nombre, grupo, tipo, icono, color]
+// v2.4 (B-122): dos niveles. Grupos con su color (todas sus subcategorías lo heredan) y tipo por defecto.
+export const GRUPOS_BASE = [
+  ['ingresos', 'Ingresos', 'ingreso', 'verde', 'sueldo'],
+  ['casa', 'Casa', 'gasto', 'azul', 'casa'],
+  ['comida', 'Comida', 'gasto', 'naranja', 'carro'],
+  ['movilidad', 'Movilidad', 'gasto', 'turquesa', 'bus'],
+  ['personal', 'Personal', 'gasto', 'rosa', 'persona'],
+  ['ocio', 'Ocio y viajes', 'gasto', 'morado', 'estrella'],
+  ['otros', 'Otros', 'gasto', 'gris', 'puntos'],
+  ['ahorro', 'Ahorro e inversión', 'ahorro', 'ocre', 'hucha'],
+  ['fuera', 'Fuera del presupuesto', 'traspaso', 'gris', 'flechas'],
+].map(([id, nombre, tipo, color, icono], orden) => ({ id, nombre, tipo, color, icono: I[icono], orden }));
+export const COLORES_GRUPO = COLORES;
+export const tonosDe = (color) => C[color] || C.gris;
+
+// [id, nombre, grupo, tipo, icono]. Salen de la hoja Lista del Excel del usuario, ordenadas por grupo.
 const BASE = [
-  ['sueldo', 'Sueldo', 'Ingresos', 'ingreso', 'sueldo', 'verde'],
-  ['reembolsos', 'Reembolsos', 'Ingresos', 'ingreso', 'vuelta', 'verde'],
-  ['otros-ingresos', 'Otros ingresos', 'Ingresos', 'ingreso', 'mas', 'verde'],
-  ['alquiler', 'Alquiler', 'Vivienda', 'gasto', 'casa', 'azul'],
-  ['mantenimiento', 'Mantenimiento', 'Vivienda', 'gasto', 'llave', 'azul'],
-  ['luz', 'Luz', 'Facturas', 'gasto', 'rayo', 'ocre'],
-  ['telefono', 'Teléfono', 'Facturas', 'gasto', 'movil', 'gris'],
-  ['internet', 'Internet', 'Facturas', 'gasto', 'wifi', 'gris'],
-  ['impuestos', 'Impuestos', 'Facturas', 'gasto', 'balanza', 'gris'],
-  ['transporte', 'Transporte común', 'Transporte', 'gasto', 'bus', 'azul'],
-  ['taxis', 'Taxis / VTC', 'Transporte', 'gasto', 'coche', 'azul'],
-  ['coche', 'Coche y gasolina', 'Transporte', 'gasto', 'surtidor', 'azul'],
-  ['ia', 'IA (ChatGPT, Claude)', 'Suscripciones', 'gasto', 'chispa', 'morado'],
-  ['netflix', 'Netflix', 'Suscripciones', 'gasto', 'tv', 'morado'],
-  ['apple', 'Apple', 'Suscripciones', 'gasto', 'manzana', 'morado'],
-  ['supermercado', 'Supermercado', 'Comida', 'gasto', 'carro', 'verde'],
-  ['comida-empresa', 'Comida empresa', 'Comida', 'gasto', 'maletin', 'naranja'],
-  ['tiendas', 'Tiendas y máquinas', 'Comida', 'gasto', 'tienda', 'naranja'],
-  ['restaurante', 'Restaurantes', 'Comida', 'gasto', 'cubiertos', 'naranja'],
-  ['bar', 'Bar', 'Ocio', 'gasto', 'copa', 'rosa'],
-  ['peluqueria', 'Peluquería', 'Personal', 'gasto', 'tijeras', 'rosa'],
-  ['entradas-discoteca', 'Entradas discoteca', 'Ocio', 'gasto', 'ticket', 'rosa'],
-  ['gastos-discoteca', 'Gastos discoteca', 'Ocio', 'gasto', 'musica', 'rosa'],
-  ['entretenimiento', 'Entretenimiento', 'Ocio', 'gasto', 'estrella', 'rosa'],
-  ['otros-ocio', 'Otros gastos ocio', 'Ocio', 'gasto', 'estrella', 'rosa'],
-  ['gimnasio', 'Gimnasio', 'Personal', 'gasto', 'pesa', 'turquesa'],
-  ['ropa', 'Ropa y accesorios', 'Personal', 'gasto', 'camiseta', 'morado'],
-  ['tabaco', 'Tabaco', 'Personal', 'gasto', 'humo', 'gris'],
-  ['viajes-alojamiento', 'Viajes · alojamiento', 'Viajes', 'gasto', 'cama', 'turquesa'],
-  ['viajes-transporte', 'Viajes · transporte', 'Viajes', 'gasto', 'avion', 'turquesa'],
-  ['viajes-comidas', 'Viajes · comidas', 'Viajes', 'gasto', 'plato', 'turquesa'],
-  ['viajes-salidas', 'Viajes · salidas', 'Viajes', 'gasto', 'mapa', 'turquesa'],
-  ['viajes-otros', 'Viajes · otros', 'Viajes', 'gasto', 'maleta', 'turquesa'],
-  ['otros', 'Otros', 'Otros', 'gasto', 'puntos', 'gris'],
-  ['ahorros', 'Ahorros', 'Ahorro', 'ahorro', 'hucha', 'verde'],
-  ['emergencia', 'Fondo de emergencia', 'Ahorro', 'ahorro', 'salvavidas', 'verde'],
-  ['inversiones', 'Inversiones', 'Ahorro', 'ahorro', 'grafica', 'verde'],
-  ['traspaso', 'Traspaso entre cuentas', 'Ahorro', 'traspaso', 'flechas', 'gris'],
+  ['sueldo', 'Sueldo', 'ingresos', 'ingreso', 'sueldo'],
+  ['reembolsos', 'Reembolsos', 'ingresos', 'ingreso', 'vuelta'],
+  ['otros-ingresos', 'Otros ingresos', 'ingresos', 'ingreso', 'mas'],
+  ['alquiler', 'Alquiler', 'casa', 'gasto', 'casa'],
+  ['luz', 'Luz y suministros', 'casa', 'gasto', 'rayo'],
+  ['telefono', 'Teléfono', 'casa', 'gasto', 'movil'],
+  ['internet', 'Internet', 'casa', 'gasto', 'wifi'],
+  ['ia', 'Apps e IA', 'casa', 'gasto', 'chispa'],
+  ['apple', 'Apple', 'casa', 'gasto', 'manzana'],
+  ['mantenimiento', 'Hogar y mantenimiento', 'casa', 'gasto', 'llave'],
+  ['supermercado', 'Supermercado', 'comida', 'gasto', 'carro'],
+  ['tiendas', 'Tiendas y máquinas', 'comida', 'gasto', 'tienda'],
+  ['restaurante', 'Restaurantes', 'comida', 'gasto', 'cubiertos'],
+  ['comida-empresa', 'Comida en el trabajo', 'comida', 'gasto', 'maletin'],
+  ['bar', 'Bares y cafés', 'comida', 'gasto', 'copa'],
+  ['transporte', 'Transporte público', 'movilidad', 'gasto', 'bus'],
+  ['taxis', 'Taxi y VTC', 'movilidad', 'gasto', 'coche'],
+  ['coche', 'Coche y gasolina', 'movilidad', 'gasto', 'surtidor'],
+  ['ropa', 'Ropa y accesorios', 'personal', 'gasto', 'camiseta'],
+  ['salud', 'Salud', 'personal', 'gasto', 'salud'],
+  ['gimnasio', 'Gimnasio', 'personal', 'gasto', 'pesa'],
+  ['peluqueria', 'Peluquería y cuidado', 'personal', 'gasto', 'tijeras'],
+  ['tabaco', 'Tabaco', 'personal', 'gasto', 'humo'],
+  ['formacion', 'Formación', 'personal', 'gasto', 'libro'],
+  ['entretenimiento', 'Planes', 'ocio', 'gasto', 'estrella'],
+  ['otros-ocio', 'Otros planes', 'ocio', 'gasto', 'estrella'],
+  ['entradas-discoteca', 'Entradas discoteca', 'ocio', 'gasto', 'ticket'],
+  ['gastos-discoteca', 'Gastos discoteca', 'ocio', 'gasto', 'musica'],
+  ['netflix', 'Ocio digital', 'ocio', 'gasto', 'tv'],
+  ['viajes-alojamiento', 'Viajes · alojamiento', 'ocio', 'gasto', 'cama'],
+  ['viajes-transporte', 'Viajes · transporte', 'ocio', 'gasto', 'avion'],
+  ['viajes-comidas', 'Viajes · comidas', 'ocio', 'gasto', 'plato'],
+  ['viajes-salidas', 'Viajes · salidas', 'ocio', 'gasto', 'mapa'],
+  ['viajes-otros', 'Viajes · otros', 'ocio', 'gasto', 'maleta'],
+  ['impuestos', 'Impuestos y bancos', 'otros', 'gasto', 'balanza'],
+  ['seguros', 'Seguros', 'otros', 'gasto', 'escudo'],
+  ['regalos', 'Regalos y donaciones', 'otros', 'gasto', 'regalo'],
+  ['otros', 'Otros', 'otros', 'gasto', 'puntos'],
+  ['ahorros', 'Ahorros', 'ahorro', 'ahorro', 'hucha'],
+  ['emergencia', 'Fondo de emergencia', 'ahorro', 'ahorro', 'salvavidas'],
+  ['inversiones', 'Inversiones', 'ahorro', 'ahorro', 'grafica'],
+  ['traspaso', 'Entre tus cuentas', 'fuera', 'traspaso', 'flechas'],
 ];
 
-export const CATALOGO = BASE.map(([id, nombre, grupo, tipo, icono, color], orden) => ({
-  id, nombre, grupo, tipo, icono: I[icono], fondo: C[color][0], tinta: C[color][1], orden, oculta: false,
+const colorDe = (gid) => (GRUPOS_BASE.find((g) => g.id === gid) || GRUPOS_BASE[6]).color;
+export const CATALOGO = BASE.map(([id, nombre, grupo, tipo, icono], orden) => ({
+  id, nombre, grupo, tipo, icono: I[icono], fondo: C[colorDe(grupo)][0], tinta: C[colorDe(grupo)][1], orden, oculta: false,
 }));
+
+// Migración a la v2.4: grupo nuevo de cada categoría del catálogo anterior y nombres que cambian
+// (solo si el usuario no los había renombrado).
+export const GRUPO_V24 = Object.fromEntries(BASE.map(([id, , grupo]) => [id, grupo]));
+export const NOMBRE_ANTERIOR = {
+  luz: 'Luz', ia: 'IA (ChatGPT, Claude)', mantenimiento: 'Mantenimiento', 'comida-empresa': 'Comida empresa', bar: 'Bar',
+  transporte: 'Transporte común', taxis: 'Taxis / VTC', peluqueria: 'Peluquería', entretenimiento: 'Entretenimiento',
+  'otros-ocio': 'Otros gastos ocio', netflix: 'Netflix', impuestos: 'Impuestos', traspaso: 'Traspaso entre cuentas',
+};
+export const NUEVAS_V24 = ['salud', 'formacion', 'seguros', 'regalos'];
+// Grupos del catálogo anterior (texto) → grupo nuevo, para categorías creadas por el usuario.
+export const GRUPO_ANTERIOR = { Ingresos: 'ingresos', Vivienda: 'casa', Facturas: 'casa', Transporte: 'movilidad', Suscripciones: 'ocio',
+  Comida: 'comida', Ocio: 'ocio', Personal: 'personal', Viajes: 'ocio', Otros: 'otros', Ahorro: 'ahorro' };
+export const grupoPorTipo = (tipo) => ({ ingreso: 'ingresos', ahorro: 'ahorro', traspaso: 'fuera' }[tipo] || 'otros');
 
 export const PENDIENTE = { id: null, nombre: 'Por revisar', icono: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01', fondo: 'var(--naranja-suave)', tinta: 'var(--naranja-texto)' };
 

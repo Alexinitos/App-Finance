@@ -1,6 +1,6 @@
 // Puente entre el motor de categorización y la base de datos.
 import * as db from './db.js';
-import { CATALOGO, conTonos } from './categorias.js';
+import { CATALOGO, conTonos, GRUPOS_BASE, GRUPO_V24, NOMBRE_ANTERIOR, NUEVAS_V24, GRUPO_ANTERIOR, grupoPorTipo, tonosDe } from './categorias.js';
 import { categorizar, aplicar, memoriaDe, detectarTitular } from './categorizar.js';
 import { entrenar } from './modelo.js';
 import { medir, calcularUmbral } from './medir.js';
@@ -9,10 +9,63 @@ export { calcularUmbral };
 
 export async function sembrarCategorias() {
   if ((await db.contar('categorias')) === 0) await db.guardar('categorias', ...CATALOGO);
+  await migrarGrupos();
 }
 
+// B-122: grupos (editables en Ajustes › Categorías). Sin guardar aún, los de serie.
+export async function grupos() {
+  const g = (await db.obtener('ajustes', 'grupos'))?.valor;
+  return (Array.isArray(g) && g.length ? g : GRUPOS_BASE).slice().sort((a, b) => a.orden - b.orden);
+}
+export async function guardarGrupos(lista) {
+  await db.guardar('ajustes', { clave: 'grupos', valor: lista.map((g, orden) => ({ ...g, orden })) });
+}
+
+// B-122: migración idempotente (también al cargar una copia antigua). Cada categoría pasa a un grupo nuevo;
+// los nombres del catálogo anterior que cambian se renombran si el usuario no los tocó; se añaden las subcategorías nuevas
+// (salvo que se hubieran borrado) y el presupuesto por categoría se suma en el de su grupo.
+export async function migrarGrupos() {
+  const lista = await grupos();
+  if (!(await db.obtener('ajustes', 'grupos'))) await guardarGrupos(lista);
+  const ids = new Set(lista.map((g) => g.id));
+  const cats = await db.todos('categorias');
+  const cambiadas = [];
+  for (const c of cats) {
+    if (ids.has(c.grupo)) continue;
+    const grupo = GRUPO_V24[c.id] || GRUPO_ANTERIOR[c.grupo] || grupoPorTipo(c.tipo);
+    const n = { ...c, grupo: ids.has(grupo) ? grupo : grupoPorTipo(c.tipo) };
+    if (NOMBRE_ANTERIOR[c.id] && c.nombre === NOMBRE_ANTERIOR[c.id]) n.nombre = CATALOGO.find((x) => x.id === c.id).nombre;
+    cambiadas.push(n);
+  }
+  if (cambiadas.length) {
+    const lapidas = new Set((await db.todos('lapidas')).map((l) => l.id));
+    const hay = new Set(cats.map((c) => c.id));
+    const nuevas = CATALOGO.filter((c) => NUEVAS_V24.includes(c.id) && !hay.has(c.id) && !lapidas.has('categorias|' + c.id))
+      .map((c) => ({ ...c, orden: 100 + c.orden }));
+    await db.guardar('categorias', ...cambiadas, ...nuevas);
+  }
+  if (!(await db.obtener('ajustes', 'presupuestoGrupos'))?.valor) {
+    const todas = await db.todos('categorias');
+    const grupoDe = new Map(todas.map((c) => [c.id, c.grupo]));
+    const pres = await db.todos('presupuestos');
+    if (!pres.some((p) => String(p.id).startsWith('g:'))) {
+      const suma = new Map();
+      for (const p of pres) { const g = grupoDe.get(p.id); if (g) suma.set(g, (suma.get(g) || 0) + p.importe); }
+      if (suma.size) await db.guardar('presupuestos', ...[...suma].map(([g, importe]) => ({ id: 'g:' + g, importe })));
+    }
+    await db.guardar('ajustes', { clave: 'presupuestoGrupos', valor: true });
+  }
+}
+
+// Categorías con el nombre y el color de su grupo (el color lo da el grupo), ordenadas por grupo.
 export async function categorias() {
-  return (await db.todos('categorias')).map(conTonos).sort((a, b) => a.orden - b.orden);
+  const gs = await grupos();
+  const porId = new Map(gs.map((g) => [g.id, g]));
+  return (await db.todos('categorias')).map(conTonos).map((c) => {
+    const g = porId.get(c.grupo) || porId.get(grupoPorTipo(c.tipo)) || gs[gs.length - 1];
+    const [fondo, tinta] = tonosDe(g.color);
+    return { ...c, grupo: g.id, grupoNombre: g.nombre, fondo, tinta, ordenGrupo: g.orden };
+  }).sort((a, b) => (a.ordenGrupo - b.ordenGrupo) || (a.orden - b.orden));
 }
 
 export async function contexto(extra = []) {
@@ -28,14 +81,26 @@ export async function contexto(extra = []) {
   const unir = new Map(comercios.filter((c) => c.uneA).map((c) => [c.id, c.uneA]));
   const reglas = await db.todos('reglas');
   const aprendizaje = (await db.obtener('ajustes', 'aprendizaje'))?.valor || null;
-  return { reglas, modelo: modeloDe(movs), aprendizaje, excel: reglas.filter((x) => x.origen === 'excel'), ...memoriaDe(movs), titular, alias, unir };
+  const mesSiguiente = (await db.obtener('ajustes', 'mesSiguiente'))?.valor || [];
+  return { reglas, modelo: modeloDe(movs), aprendizaje, excel: reglas.filter((x) => x.origen === 'excel'), ...memoriaDe(movs), titular, alias, unir, mesSiguiente };
+}
+
+// B-128: «hacerlo siempre»: lo de este comercio que llega a partir de un día cuenta en el mes siguiente.
+export function ajustarMes(m, reglas = []) {
+  if (m.mesCuentaManual) return m;
+  const r = reglas.find((x) => x.comercio === m.comercio);
+  if (!r) return m;
+  const dia = Number(m.fecha.slice(8));
+  const [a, mm] = m.fecha.slice(0, 7).split('-').map(Number);
+  const siguiente = new Date(Date.UTC(a, mm, 1)).toISOString().slice(0, 7);
+  return { ...m, mesCuenta: dia >= r.desdeDia ? siguiente : null };
 }
 
 // Categoriza movimientos nuevos antes de guardarlos.
 export async function categorizarNuevos(nuevos) {
   await consolidarImplicitos().catch(() => {});
   const ctx = await contexto(nuevos);
-  return nuevos.map((m) => aplicar(m, categorizar(m, ctx)));
+  return nuevos.map((m) => ajustarMes(aplicar(m, categorizar(m, ctx)), ctx.mesSiguiente));
 }
 
 // Recalcula los pendientes ya guardados (tras crear reglas o cargar la biblioteca).
@@ -86,21 +151,27 @@ export async function preguntarSiempre(m, categoria) {
 }
 
 // Revisar por grupos: confirma varios movimientos iguales de una vez.
-export async function confirmarGrupo(movs, categoria, recordar) {
+// recordar: true | 'siempre' (regla general) · 'cuenta' (B-127: solo para la cuenta de estos movimientos) · false.
+// dieta (B-125): true/false marca los gastos como dieta de empresa; undefined no la toca.
+export async function confirmarGrupo(movs, categoria, recordar, { dieta } = {}) {
   const previos = movs.map((m) => ({ ...m }));
   await aprender(movs, categoria);
-  await db.guardar('movimientos', ...movs.map((m) => ({ ...m, categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario' })));
+  await db.guardar('movimientos', ...movs.map((m) => ({ ...m, categoria, sugerencia: null, revisado: true, confianza: 'alta', motivo: 'usuario',
+    ...(dieta !== undefined && m.importe < 0 ? { dieta: !!dieta } : {}), dietaSugerida: undefined })));
   const m = movs[0];
-  const previa = m.comercio ? await db.obtener('reglas', 'u:' + m.comercio) : null;
+  const soloCuenta = recordar === 'cuenta' && m.banco;
+  const idRegla = 'u:' + m.comercio + (soloCuenta ? '@' + m.banco : '');
+  const previa = m.comercio ? await db.obtener('reglas', idRegla) : null;
+  const general = m.comercio ? await db.obtener('reglas', 'u:' + m.comercio) : null;
   let reglaCreada = false;
-  if (recordar && m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio) && !previa?.preguntar) {
-    await db.guardar('reglas', { id: 'u:' + m.comercio, clave: m.comercio, categoria, origen: 'usuario', creada: new Date().toISOString() });
+  if (recordar && m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio) && !general?.preguntar) {
+    await db.guardar('reglas', { id: idRegla, clave: m.comercio, categoria, origen: 'usuario', creada: new Date().toISOString(), ...(soloCuenta ? { cuenta: m.banco } : {}) });
     reglaCreada = true;
   }
   const n = await recategorizarPendientes();
   return { n, deshacer: async () => {
     await db.guardar('movimientos', ...previos);
-    if (reglaCreada) { if (previa) await db.guardar('reglas', previa); else await db.borrar('reglas', 'u:' + m.comercio); }
+    if (reglaCreada) { if (previa) await db.guardar('reglas', previa); else await db.borrar('reglas', idRegla); }
     await recategorizarPendientes();
   } };
 }

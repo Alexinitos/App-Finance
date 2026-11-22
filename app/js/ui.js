@@ -181,7 +181,7 @@ export function avisar(texto, { accion, alPulsar, duracion = 4500 } = {}) {
 }
 
 // Hoja inferior para elegir categoría: rejilla con iconos, agrupada y con búsqueda. Resuelve con el id o null.
-export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', permitirTodas = false, recientes = [], probables = [] } = {}) {
+export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', permitirTodas = false, recientes = [], probables = [], alCrear = null } = {}) {
   return new Promise((resolver) => {
     const visibles = cats.filter((c) => !c.oculta);
     const buscar = h('input', { type: 'search', class: 'campo', placeholder: 'Buscar categoría', 'aria-label': 'Buscar categoría' });
@@ -201,7 +201,7 @@ export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', pe
     }
     function pintarOpciones() {
       const q = sinAcentosUI(buscar.value.trim());
-      const lista = visibles.filter((c) => !q || sinAcentosUI(c.nombre + ' ' + c.grupo).includes(q));
+      const lista = visibles.filter((c) => !q || sinAcentosUI(c.nombre + ' ' + (c.grupoNombre || c.grupo)).includes(q));
       const grupos = [...new Set(lista.map((c) => c.grupo))];
       const prob = q ? [] : [...pctDe.keys()].map((id) => visibles.find((c) => c.id === id)).filter(Boolean).slice(0, 4);
       const rec = q ? [] : recientes.filter((id) => !pctDe.has(id)).map((id) => visibles.find((c) => c.id === id)).filter(Boolean);
@@ -209,8 +209,12 @@ export function elegirCategoria(cats, actual = null, { titulo = 'Categoría', pe
         permitirTodas && !q ? h('button', { type: 'button', class: 'chip', onclick: () => cerrar(null) }, 'Todas las categorías') : null,
         prob.length ? [h('div', { class: 'dia' }, 'Más probables'), h('div', { class: 'rejilla probables' }, prob.map((c) => opcion(c, true)))] : null,
         rec.length ? [h('div', { class: 'dia' }, 'Recientes'), h('div', { class: 'rejilla recientes' }, rec.map(opcion))] : null,
-        grupos.map((g) => [h('div', { class: 'dia' }, g), h('div', { class: 'rejilla' }, lista.filter((c) => c.grupo === g).map(opcion))]),
-        lista.length ? null : h('p', { class: 'vacio' }, 'Sin resultados'));
+        grupos.map((g) => [h('div', { class: 'dia' }, lista.find((c) => c.grupo === g).grupoNombre || g), h('div', { class: 'rejilla' }, lista.filter((c) => c.grupo === g).map(opcion))]),
+        lista.length || alCrear ? null : h('p', { class: 'vacio' }, 'Sin resultados'),
+        // B-134: crear una subcategoría nueva con lo escrito y usarla.
+        alCrear && buscar.value.trim() && !visibles.some((c) => sinAcentosUI(c.nombre) === q)
+          ? h('button', { type: 'button', class: 'crear-cat', onclick: async () => { const id = await alCrear(buscar.value.trim()); if (id) cerrar(id); } },
+            icono('M12 5v14M5 12h14'), `Crear «${buscar.value.trim()}»`) : null);
     }
     buscar.addEventListener('input', pintarOpciones);
     const previo = document.activeElement;
@@ -281,3 +285,107 @@ export function barras(puntos, { formato = eurosRedondo, color = 'var(--azul)', 
   return s;
 }
 
+
+// ===== v2.4 (B-132): piezas comunes del estilo pulido =====
+// Icono cuadrado con el color de una categoría o grupo ({fondo, tinta}). tam: '' | 'p' | 'pp'.
+export function chipCat(c, d = c?.icono, tam = '') {
+  const s = h('span', { class: 'chip-cat' + (tam ? ' ' + tam : '') }, icono(d || ICONOS.revisar));
+  s.style.background = c?.fondo || 'var(--relleno)';
+  s.style.color = c?.tinta || 'var(--sec)';
+  return s;
+}
+
+// Control segmentado con marcador que se desliza (motion 5). Devuelve el nodo.
+export function segmentado(opciones, actual, alCambiar, { etiqueta = 'Vista', claro = false } = {}) {
+  const marcador = h('span', { class: 'marcador', 'aria-hidden': 'true' });
+  const caja = h('div', { class: 'seg' + (claro ? ' claro' : ''), role: 'group', 'aria-label': etiqueta }, marcador);
+  const botones = opciones.map(([id, texto]) => h('button', { type: 'button', 'aria-pressed': String(id === actual), 'data-id': id,
+    onclick: () => { botones.forEach((b) => b.setAttribute('aria-pressed', String(b === botones.find((x) => x.dataset.id === id)))); mover(); alCambiar?.(id); } }, texto));
+  caja.append(...botones);
+  const n = opciones.length;
+  marcador.style.width = `calc((100% - 6px - ${(n - 1) * 2}px) / ${n})`;
+  function mover() {
+    const i = Math.max(0, botones.findIndex((b) => b.getAttribute('aria-pressed') === 'true'));
+    marcador.style.transform = `translateX(calc(${i * 100}% + ${i * 2}px))`;
+  }
+  mover();
+  return caja;
+}
+
+// Cabecera de pestaña: título grande y acciones a la derecha.
+export function cabGrande(titulo, ...derecha) {
+  return h('div', { class: 'cab-grande' }, typeof titulo === 'string' ? h('h1', {}, titulo) : titulo, derecha.length ? h('div', { class: 'acciones' }, derecha) : null);
+}
+
+// Etiqueta de sección (MAYÚSCULAS a la izquierda, dato a la derecha).
+export function etq(texto, dcha = '') {
+  return h('div', { class: 'etq' }, h('span', {}, texto), h('span', {}, dcha));
+}
+
+// Barra fina con relleno (fraccion 0..1).
+export function barraFina(fraccion, color) {
+  const r = h('span');
+  r.style.width = Math.round(Math.max(0, Math.min(1, fraccion)) * 100) + '%';
+  r.style.background = color;
+  return h('span', { class: 'barra-fina' }, r);
+}
+
+// Gráfica del ritmo del mes: gasto acumulado hasta hoy frente a la línea del presupuesto repartido (motion 10: se dibuja).
+export function graficaRitmo(serie, totalPres, dias) {
+  const W = 326, H = 100, base = H - 18;
+  const max = Math.max(totalPres || 0, ...serie, 1);
+  const x = (i) => 6 + (i * (W - 12)) / Math.max(1, dias - 1);
+  const y = (v) => base - (v / max) * (H - 30);
+  const s = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'graf', role: 'img',
+    'aria-label': `Gastado ${eurosRedondo(serie[serie.length - 1] || 0)} hasta hoy${totalPres ? ` de ${eurosRedondo(totalPres)}` : ''}` });
+  if (totalPres) s.append(svgEl('line', { x1: 6, y1: base, x2: W - 6, y2: y(totalPres), stroke: 'var(--sec)', 'stroke-opacity': 0.45, 'stroke-width': 1.5, 'stroke-dasharray': '3 4' }));
+  if (serie.length) {
+    const pts = serie.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const area = svgEl('path', { d: `M${x(0)},${base} L${pts.replace(/ /g, ' L')} L${x(serie.length - 1).toFixed(1)},${base} Z`, fill: 'var(--azul)', 'fill-opacity': 0.12, stroke: 'none' });
+    const linea = svgEl('polyline', { points: pts, fill: 'none', stroke: 'var(--azul)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', class: 'trazo' });
+    const ult = serie.length - 1;
+    const punto = svgEl('circle', { cx: x(ult).toFixed(1), cy: y(serie[ult]).toFixed(1), r: 4.5, fill: 'var(--tarjeta)', stroke: 'var(--azul)', 'stroke-width': 2.5 });
+    s.append(area, linea, punto);
+  }
+  const txt = (tx, xx, anchor, bold) => { const t = svgEl('text', { x: xx, y: H - 2, 'text-anchor': anchor, class: 'eje' + (bold ? ' fuerte' : '') }); t.textContent = tx; return t; };
+  s.append(txt('1', 6, 'start'), txt('hoy', x(Math.max(0, serie.length - 1)), 'middle', true), txt(String(dias), W - 6, 'end'));
+  return s;
+}
+
+// Hoja inferior genérica (motion 8: sube con resorte y se cierra tirando hacia abajo desde el asa o la cabecera).
+// construir(cerrar) devuelve el contenido. Devuelve una promesa que se resuelve con el valor de cerrar(valor).
+export function abrirHoja(construir, { etiqueta = 'Hoja' } = {}) {
+  return new Promise((resolver) => {
+    const fondo = h('div', { class: 'fondo-hoja', onclick: (e) => { if (e.target === fondo) cerrar(undefined); } });
+    const asa = h('div', { class: 'asa' });
+    const hoja = h('div', { class: 'hoja hoja2', role: 'dialog', 'aria-modal': 'true', 'aria-label': etiqueta }, asa);
+    const cuerpo = h('div', { class: 'cuerpo' });
+    hoja.append(cuerpo);
+    fondo.append(hoja);
+    const previo = document.activeElement;
+    const teclas = (e) => { if (e.key === 'Escape') cerrar(undefined); };
+    document.addEventListener('keydown', teclas);
+    let hecho = false;
+    function cerrar(valor) {
+      if (hecho) return;
+      hecho = true;
+      document.removeEventListener('keydown', teclas);
+      fondo.classList.remove('visible');
+      setTimeout(() => fondo.remove(), 220);
+      previo?.focus?.();
+      resolver(valor);
+    }
+    poner(cuerpo, construir(cerrar));
+    // Tirar hacia abajo para cerrar (solo desde el asa y la cabecera, para no pelear con el scroll).
+    let y0 = null;
+    const zona = [asa, cuerpo.querySelector('.cab')].filter(Boolean);
+    for (const z of zona) {
+      z.addEventListener('pointerdown', (e) => { y0 = e.clientY; hoja.classList.add('arrastrando'); try { z.setPointerCapture(e.pointerId); } catch { /* sin captura */ } });
+      z.addEventListener('pointermove', (e) => { if (y0 === null) return; const dy = Math.max(0, e.clientY - y0); hoja.style.transform = `translateY(${dy}px)`; });
+      const fin = (e) => { if (y0 === null) return; const dy = e.clientY - y0; y0 = null; hoja.classList.remove('arrastrando'); hoja.style.transform = ''; if (dy > 90) cerrar(undefined); };
+      z.addEventListener('pointerup', fin); z.addEventListener('pointercancel', fin);
+    }
+    document.body.append(fondo);
+    requestAnimationFrame(() => { fondo.classList.add('visible'); hoja.querySelector('h2, .cab b, button')?.focus?.({ preventScroll: true }); });
+  });
+}
