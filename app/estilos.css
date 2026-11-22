@@ -777,3 +777,5 @@ html.oscuro .op-otra{border-color:#3A3F48}
 .tiempo-toast{position:absolute;left:0;bottom:0;height:3px;width:100%;background:currentColor;opacity:.35;transform-origin:left;animation:vaciar linear forwards}
 @keyframes vaciar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.tiempo-toast{animation:none;opacity:0}}
+html.oscuro .dieta-fila{background:rgba(252,211,77,.10)}
+html.oscuro .dieta-fila .interruptor:not(:checked){background:#3A3F48}
