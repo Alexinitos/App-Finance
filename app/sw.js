@@ -1,6 +1,6 @@
 'use strict';
 // Subir CACHE en cada versión (lista de cierre).
-const CACHE = 'finanzas-v2.4.0';
+const CACHE = 'finanzas-v2.5.0';
 const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'fuentes/plus-jakarta-sans.woff',
   'iconos/apple-touch-icon.png',

@@ -9,6 +9,7 @@ Rama `v2.5-guiada`.
 | B-137 | Plan de salud financiera (`docs/plan_salud_financiera.md`) | Hecho · espera tu aprobación |
 | B-119 | Apple Pay: probar el atajo en el iPhone con la app instalada | Espera tu prueba |
 | B-138 | Plan de resumen del año, inflación personal e Inicio configurable (abajo) | Hecho |
+| B-139 | Rendimiento: el arranque de la v2.4 pasaba de 400 ms en este contenedor | Hecho |
 
 ## Decisiones de esta versión (decididas aquí)
 - **El asistente es una pantalla** (`#/asistente/<origen>`), no una hoja: cinco pasos con campos grandes caben mejor en pantalla completa, y Atrás conserva lo escrito.

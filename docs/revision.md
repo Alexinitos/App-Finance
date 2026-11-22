@@ -122,3 +122,15 @@ Pendiente o a vigilar:
 - Apple Pay en iPhone: el atajo abre el enlace en Safari, que guarda sus datos aparte de la app instalada en la pantalla de inicio.
   El pago provisional puede no verse en la app instalada; el real llega igual al importar. Hay que probarlo en un iPhone.
 - B-117: falta el estado por banco en Importar (Inicio ya avisa).
+
+# Revisión v2.5.0 (22-11-2026) — guiada
+- Hechos: B-136 (Crea tu primer presupuesto), B-117 (estado de cada banco en Importar), B-137 (plan de salud financiera, espera aprobación), B-138 (plan de resumen del año, inflación personal e Inicio configurable) y B-139 (rendimiento). B-119 (Apple Pay) espera la prueba en el iPhone.
+- 126 pruebas automáticas en verde (+9 en `test_v25.py`, entre ellas el barrido del asistente a 320, 390 y 1.280 px en claro y oscuro, con controles de al menos 36 px y áreas táctiles de 44) y la de rendimiento.
+- Asistente: con historial (medias de 3 meses cerrados, fijos detectados, reparto y aviso en rojo si te pasas, sin bloquear), sin historial (lo dice y deja escribir; propone importar primero), Deshacer y rehacer (pregunta antes de sustituir; Deshacer devuelve el presupuesto anterior exacto).
+- Hallazgo corregido: la pantalla del asistente se repintaba en el borrador que la app vacía al colocarla y no avanzaba. Ahora repinta en un contenedor propio, como Importar.
+- Hallazgo corregido: los campos de euros del reparto medían menos de 44 px de alto (la caja sí); ahora el campo ocupa toda la caja.
+- Hallazgo (B-139): el arranque de la v2.4.0 medía 404–435 ms en este contenedor (presupuesto 400). Causa: los gastos inusuales recalculaban la mediana de todo su grupo para cada movimiento reciente, y la normalización de comercios se repetía miles de veces. Arreglo con el mismo resultado (comprobado contra la versión anterior): arranque 125–140 ms · Análisis 166–187 ms · Aprendizaje 292–348 ms (CPU×4, 3 años simulados).
+- Prueba intermitente: `test_recientes_en_el_selector` falló en 2 de 6 ejecuciones completas y nunca sola ni en las 3 últimas. No toca código de esta versión; queda anotada para vigilarla.
+- Barrido de 18 pantallas con datos de ejemplo (nuevas: Bienvenida, asistente) a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.5.0`, con `asistente.js` y su pantalla).
+- Salud financiera: verificadas en sus fuentes la escala del CFPB (10 preguntas, 0–100, sin cortes) y las cifras de Finanzas para todos (colchón de 3 a 6 meses; deudas por debajo del 40 % de los ingresos). El FinHealth Score no se pudo verificar: su web bloquea las lecturas automáticas.
