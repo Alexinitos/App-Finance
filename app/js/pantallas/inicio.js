@@ -45,7 +45,7 @@ export async function pintar(raiz) {
       ? h('span', { class: 'detalle', id: 'al-dia' }, alDia && alDia.porDia > 0 && disponible > 0
         ? [`para ${plural(alDia.dias, 'día')} · `, h('b', { class: 'num' }, `${eurosRedondo(alDia.porDia)} al día`)]
         : `de ${eurosRedondo(totalPres)} del mes`)
-      : h('a', { class: 'enlace', href: '#/presupuesto' }, 'Crea tu presupuesto'));
+      : h('a', { class: 'enlace', href: '#/asistente/presupuesto' }, 'Crea tu presupuesto'));
   if (totalPres && disponible < 0) cifra.classList.add('rojo');
   const pintarCifra = (n) => { poner(cifra, eurosRedondo(n).replace(/\s?€$/, ''), h('small', {}, ' €')); };
   pintarCifra(valor);

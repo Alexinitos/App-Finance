@@ -213,3 +213,9 @@ def test_estado_bancos_puro():
     """
     r = json.loads(subprocess.run(["node", "--input-type=module", "-e", guion, str(APPJS / "bancos.js")], capture_output=True, text=True, timeout=30).stdout)
     assert r == [{"banco": "ibercaja", "nombre": "Ibercaja", "ultimo": "2026-11-12", "dias": 10, "importado": "2026-11-13"}]
+
+
+def test_inicio_sin_presupuesto_lleva_al_asistente(pagina):
+    pagina.evaluate(HISTORIAL)
+    ir_a(pagina, "inicio")
+    expect(pagina.get_by_role("link", name="Crea tu presupuesto")).to_have_attribute("href", "#/asistente/presupuesto")
