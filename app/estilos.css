@@ -796,3 +796,97 @@ html.oscuro .dieta-fila .interruptor:not(:checked){background:#3A3F48}
 #estado-bancos .fila2{cursor:pointer}
 #estado-bancos .aviso-dias{color:var(--naranja-texto)}
 .accion-fila{color:var(--azul);font-size:15px;font-weight:700;min-height:44px;display:flex;align-items:center}
+/* B-148 / B-149: Salud financiera (docs/diseno/salud_*) */
+.sal-cab{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.sal-volver{display:flex;align-items:center;gap:2px;color:var(--azul);font-size:16px;font-weight:600;min-height:44px}
+.sal-volver svg{width:20px;height:20px}
+.sal-info{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--sec)}
+.sal-info svg{width:22px;height:22px}
+.sal-titulo{margin:0;font-size:28px;line-height:34px;font-weight:800}
+.sal-cabeza{display:flex;flex-direction:column;gap:10px}
+.sal-fila-cifra{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.sal-bloque{display:flex;flex-direction:column}
+.sal-cifra{font-size:72px;line-height:74px;font-weight:800;letter-spacing:-3px}
+.sal-nivel{font-size:18px}
+.sal-evol{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12px}
+.sal-escala{position:relative;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--rojo) 0 40%,var(--c-ocre-t) 40% 80%,var(--verde) 80% 100%);opacity:.8}
+.sal-marca{position:absolute;top:-5px;width:14px;height:14px;border-radius:7px;background:var(--tarjeta);border:3px solid var(--texto)}
+.sal-alerta{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:18px;background:var(--rojo-suave);color:var(--texto)}
+.sal-alerta svg{width:22px;height:22px;flex:none;color:var(--rojo)}
+.sal-alerta > span{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.sal-alerta b{color:var(--rojo);font-size:15px}
+.sal-lista,.sal-qps-caja{padding:0;overflow:hidden}
+.sal-fila{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;width:100%;text-align:left;border-top:1px solid var(--linea)}
+.sal-fila:first-child{border-top:0}
+.sal-punto{flex:none;width:10px;height:10px;border-radius:5px}
+.sal-punto.falta{border:2px dashed var(--sec)}
+.sal-nom{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sal-valor{font-size:15px;font-weight:500;color:var(--sec);white-space:nowrap}
+.sal-valor.marcar{font-weight:700;color:var(--azul)}
+.sal-chev{color:var(--ter);display:flex;flex:none}
+.sal-chev svg{width:16px;height:16px}
+.sal-chev.gira svg{transition:transform .2s}
+.sal-chev.abierto svg{transform:rotate(180deg)}
+.sal-qps{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 16px;width:100%;text-align:left}
+.sal-qps .nom{flex:1;font-size:16px;font-weight:700}
+.sal-hasta{font-size:13px;font-weight:800;color:var(--verde)}
+.sal-palanca{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;width:100%;text-align:left;border-top:1px solid var(--linea)}
+.sal-palanca .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.sal-palanca .nom{font-size:15px;line-height:20px;font-weight:600}
+.sal-palanca .sub{font-size:13px;color:var(--sec)}
+.sal-mas{flex:none;height:28px;padding:0 10px;border-radius:14px;background:var(--verde-suave);color:var(--verde);font-size:14px;font-weight:800;display:flex;align-items:center}
+.sal-pie{margin:0;padding:10px 16px 14px;font-size:12px;line-height:16px;color:var(--ter);text-align:center}
+.sal-calculado{margin:0;font-size:12px;color:var(--ter);text-align:center}
+.sal-vacio{display:flex;align-items:center;gap:18px}
+.sal-vacio b{font-size:20px;line-height:25px}
+.sal-vacio p{margin:4px 0 0;font-size:14px}
+.sal-guion{display:block;width:32px;height:4px;border-radius:2px;background:var(--ter)}
+.sal-sim{display:flex;flex-direction:column;gap:16px}
+.sal-sim-txt{display:flex;flex-direction:column;gap:2px}
+.sal-sim-cifra{font-size:36px;line-height:40px;font-weight:800;letter-spacing:-1px}
+.sal-sim-cifra small{font-size:16px;font-weight:600;color:var(--sec);letter-spacing:0}
+.sal-rango{position:relative;height:44px;display:flex;align-items:center}
+.sal-rango input{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:transparent;margin:0;position:relative;z-index:1}
+.sal-rango input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--azul) 0 var(--lleno,0%),var(--pista) var(--lleno,0%) 100%)}
+.sal-rango input::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--azul) 0 var(--lleno,0%),var(--pista) var(--lleno,0%) 100%)}
+.sal-rango input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);margin-top:-11px}
+.sal-rango input::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.sal-hoy{position:absolute;top:12px;width:2px;height:20px;background:var(--sec);opacity:.6;pointer-events:none}
+.sal-escala-txt{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--ter)}
+.sal-anillos{display:flex;align-items:center;justify-content:center;gap:16px}
+.sal-anillos > span{display:flex;flex-direction:column;align-items:center;gap:4px}
+.sal-anillo-hoy{opacity:.55;font-size:12px}
+.sal-anillo-hoy b{font-size:18px}
+.sal-anillo-nuevo b.num{font-size:28px}
+.sal-dif{font-size:13px;font-weight:800}
+.sal-comp{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:16px;background:var(--fondo)}
+.sal-comp-fila{display:flex;justify-content:space-between;font-size:14px}
+.sal-tira{height:6px;border-radius:3px;background:var(--pista);overflow:hidden;display:flex}
+.sal-pregunta{margin:0;font-size:13px;padding:0 4px}
+.sal-deudas{border-radius:20px;border:1px solid var(--linea);overflow:hidden}
+.sal-deuda{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 14px;border-top:1px solid var(--linea)}
+.sal-deuda:first-child{border-top:0}
+.sal-deuda .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.sal-deuda .nom{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sal-deuda .sub{font-size:12px;color:var(--sec)}
+.sal-tipo-deuda{flex:none;appearance:none;-webkit-appearance:none;height:36px;padding:0 26px 0 12px;border:0;border-radius:18px;font:inherit;font-size:13px;font-weight:700;background:var(--fondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235B6270' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 9.5 12 15.5l6-6'/%3E%3C/svg%3E") no-repeat right 9px center;color:var(--sec)}
+.sal-tipo-deuda:not([data-tipo=""]){background-color:var(--rojo-suave);color:var(--rojo)}
+.sal-sin-deudas{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border-radius:16px;background:var(--fondo)}
+.sal-sin-deudas span{flex:1;font-size:16px;font-weight:700}
+.sal-cuotas{margin:0;font-size:13px;color:var(--sec);text-align:center;padding:0 10px}
+.sal-explica{display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:21px}
+.sal-explica p,.sal-explica ul{margin:0}
+.sal-explica ul{padding-left:18px;display:flex;flex-direction:column;gap:8px}
+/* Accesos: píldora en Inicio y tarjeta en Análisis; marca de deuda en Fijos */
+.pildora-salud{display:flex;align-items:center;gap:6px;height:44px;padding:0 12px 0 14px;border-radius:22px;background:var(--tarjeta);box-shadow:var(--sombra-t);font-size:15px;font-weight:700;white-space:nowrap}
+.pildora-salud .sal-punto{width:10px;height:10px}
+.pildora-salud svg{width:14px;height:14px;color:var(--ter)}
+.tarjeta-salud{display:flex;align-items:center;gap:16px;padding:16px}
+.tarjeta-salud .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tarjeta-salud .rot{font-size:13px;color:var(--sec);font-weight:600}
+.tarjeta-salud b.nivel{font-size:20px}
+.tarjeta-salud .centro b{font-size:22px}
+.marca.deuda{background:var(--rojo-suave);color:var(--rojo)}
+.pildora-salud[hidden],.tarjeta-salud[hidden]{display:none}
+@media (max-width:359px){.pildora-salud .rot-salud{display:none}.pildora-salud{padding:0 10px}}
+button.fila2{width:100%;text-align:left}

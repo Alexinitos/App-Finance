@@ -78,7 +78,7 @@ export async function pintar(raiz, _params = [], { embebido = false } = {}) {
         h('button', { type: 'button', class: 'enlace fuerte', 'aria-label': `Sí, ${r.nombre} es fijo`, onclick: decidir(r, 'aprobado') }, 'Sí'))))] : null,
     h('div', { class: 'dia' }, 'Cargos fijos'),
     aprobados.length ? h('div', { class: 'lista' }, aprobados.map((r) =>
-      h('div', { class: 'fila fijo' }, icoCat(mapa.get(r.categoria)),
+      h('div', { class: 'fila fijo', 'data-id': r.id }, icoCat(mapa.get(r.categoria)),
         h('span', { class: 'txt' }, h('span', { class: 'nom' }, r.nombre), h('span', { class: 'sub' }, r.importe < 0 ? botonSusc(r) : null, `${PERIODO[r.periodo]} · próximo ${nombreDia(r.proxima)}`)),
         h('span', { class: 'imp' + (r.importe > 0 ? ' ingreso' : '') }, r.importe < 0 ? euros(-r.importe) : euros(r.importe, { signo: true })),
         h('button', { type: 'button', class: 'enlace', 'aria-label': `Quitar ${r.nombre}`, onclick: decidir(r, 'descartado') }, '×'))))

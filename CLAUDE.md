@@ -20,6 +20,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - Marcas del movimiento: `dieta` (B-125, no cuenta como gasto; el reembolso lleva `dietas: [ids]`), `mesCuenta` (B-128, `fechaCuenta()`), `provisional` (Apple Pay). Reglas con `cuenta` valen solo para esa cuenta (B-127).
 - Categorización: `comercios.js` (normalizar) → `categorizar.js` (capas fijas y luego mezcla de fuentes con probabilidad) con `biblioteca.js` (marcas comunes), la biblioteca personal del Excel y `modelo.js` (bayesiano ingenuo que se reentrena con lo confirmado); `clasificador.js` conecta con la base de datos y guarda el aprendizaje (acierto por fuente y umbral para el 95 %); `medir.js` mide el acierto hacia atrás con lo confirmado (y las confusiones); `calibrar()` fija el umbral con esa medición hasta tener 50 confirmaciones propias registradas. Fuentes con evidencia: tu Excel, historial, comercios parecidos (trozos de 3 letras), palabra del nombre, marcas comunes, MCC, importe fijo, persona (Bizum y transferencias) y modelo. Cada cambio del algoritmo se mide con `tests/js/datos_dificiles.mjs` (resultados en `docs/plan_v2.6.md`).
 - Asistente «Crea tu primer presupuesto» (B-136): `asistente.js` (cálculos puros: medias de 3 meses cerrados, fijos, reparto, lo que se guarda) y `pantallas/asistente.js` (`#/asistente/<origen>`; se repinta en su propio contenedor porque la app vacía el borrador al colocar la pantalla).
+- Salud financiera (v2.7): `salud.js` (cálculo puro: entradas, puntuar, palancas, evolución), `saludDatos.js` (datos de la base; `ajustes.salud` = { sinDeudas, deudas: { idCargo: tipo } }) y `pantallas/salud.js` (`#/salud/<origen>`, simulador y hoja «Tus deudas»). Accesos: píldora en Inicio, tarjeta en Análisis › Mes y «Marcar deudas» en Fijos (se rellenan tras pintar).
 - Pagos con Apple Pay: `apuntes.js` (apunte provisional desde `#/apunte?…` de un atajo del iPhone y casado al importar; pantalla pendiente de diseño, enlace sin activar).
 - Gastos compartidos y devoluciones: `compartidos.js` (tu parte, te deben, Bizum recibido ↔ gasto reciente).
 - Cálculos puros: `perspectivas.js` (ritmo, equilibrio, frente a otros meses, «llama la atención»), `calculos.js`, `analisis.js`, `decidir.js` (gastar al día, fin de mes, avisos, colchón, ahorro real, mismo mes), `recurrentes.js`, `patrimonio.js`, `inversiones.js` (posiciones, TIR, evolución, proyección), `ia.js`.
@@ -66,12 +67,12 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - Natixis: qué producto es y qué fichero permite descargar.
 - Comprobar el acierto real de la categorización (B-016) en Ajustes › Aprendizaje cuando estén revisados agosto a octubre.
 - Apple Pay (B-119): en iPhone el atajo abre el enlace en Safari, que guarda aparte de la app instalada; probarlo y, si no se ve en la app instalada, buscar otra vía.
-- Salud financiera (B-137): plan en `docs/plan_salud_financiera.md`, palancas con la opción C (elegida); segunda ronda de investigación hecha (apartado f); espera aprobación para programar.
 - Pruebas intermitentes: `test_recientes_en_el_selector` (2 de 6 ejecuciones completas en la v2.5) y `test_sin_zoom_y_campos_de_16px` (1 vez en la v2.6); pasan solas. Vigilarlas.
 
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".
 - Diseño: lienzo "Finanzas: rediseño (2 opciones por pantalla)", fila «Elegido» (antes: "Presupuesto: diseño de pantallas").
+- Copia del diseño elegido en `docs/diseno/` (HTML que se abre en el navegador + PNG; los motions se mueven en bucle). Es la referencia al programar desde Claude Code; manda el lienzo y la copia se regenera desde la conversación de diseño.
 
 ## Bandeja de Bitácora
 

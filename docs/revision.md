@@ -152,3 +152,16 @@ Pendiente o a vigilar:
 - Rendimiento con CPU×4: arranque 123–144 ms · Análisis 164–172 ms · Aprendizaje 349–457 ms (antes 292–348; la búsqueda de parecidos cuesta algo).
 - Barrido de 18 pantallas a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
 - Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.6.0`).
+
+# Revisión v2.7.0 (22-11-2026) — salud financiera
+- Hechos: B-146 (cálculo), B-147 (palancas), B-148 (pantalla, accesos, Tus deudas, sin datos) y B-149 (Qué pasaría si y simulador). Diseño copiado de `docs/diseno/salud_*`.
+- 141 pruebas automáticas en verde (+12 en `test_v27.py`: 3 perfiles inventados, palancas, evolución, pantalla, simulador, Tus deudas con Deshacer y «No tengo deudas», sin datos, accesos y barrido de la pantalla a 320, 390 y 1.280 px en claro y oscuro) y la de rendimiento, que ahora mide también Salud.
+- Holgado, justo y frágil salen en bien (100), atención (42) y mal (6, con «Resiliencia baja»).
+- Hallazgo corregido: la CSP bloquea los atributos `style`; los colores del nivel se ponen por el CSSOM.
+- Hallazgo corregido: a 320 px la píldora de Inicio desbordaba 11 px junto a los botones de ocultar importes y Ajustes (el diseño no tenía el primero). Por debajo de 360 px queda en punto y cifra.
+- Hallazgo corregido: `display:flex` anulaba `hidden` en la píldora y la tarjeta.
+- Cambio respecto al diseño: la línea de evolución solo une los meses con dato (con 4 meses importados, los vacíos dejaban la línea en un extremo).
+- La píldora y la tarjeta se calculan justo después de pintar (no frenan Inicio ni Análisis).
+- Rendimiento con CPU×4: arranque 146–292 ms · Análisis 164–258 ms · Aprendizaje 380–462 ms · Salud 165–260 ms. El arranque sube respecto a la v2.6 (123–144 ms), pero con el cálculo de la píldora retrasado 3 s da lo mismo: es la variación del contenedor de hoy, no la versión.
+- Barrido de 20 pantallas con datos de ejemplo (nuevas: Salud y Salud desde Análisis) a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.7.0`, con `salud.js`, `saludDatos.js` y la pantalla).
