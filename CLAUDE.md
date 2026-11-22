@@ -66,12 +66,13 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - Natixis: qué producto es y qué fichero permite descargar.
 - Comprobar el acierto real de la categorización (B-016) en Ajustes › Aprendizaje cuando estén revisados agosto a octubre.
 - Apple Pay (B-119): en iPhone el atajo abre el enlace en Safari, que guarda aparte de la app instalada; probarlo y, si no se ve en la app instalada, buscar otra vía.
-- Salud financiera (B-137): plan en `docs/plan_salud_financiera.md`, palancas con la opción C (elegida); segunda ronda de investigación hecha (apartado f); espera aprobación para programar.
+- Salud financiera (B-137): plan en `docs/plan_salud_financiera.md`; pantalla elegida (versión sencilla) en `docs/diseno/salud_*` (B-148, B-149).
 - Pruebas intermitentes: `test_recientes_en_el_selector` (2 de 6 ejecuciones completas en la v2.5) y `test_sin_zoom_y_campos_de_16px` (1 vez en la v2.6); pasan solas. Vigilarlas.
 
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".
 - Diseño: lienzo "Finanzas: rediseño (2 opciones por pantalla)", fila «Elegido» (antes: "Presupuesto: diseño de pantallas").
+- Copia del diseño elegido en `docs/diseno/` (HTML que se abre en el navegador + PNG; los motions se mueven en bucle). Es la referencia al programar desde Claude Code; manda el lienzo y la copia se regenera desde la conversación de diseño.
 
 ## Bandeja de Bitácora
 
