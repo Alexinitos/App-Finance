@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { CATALOGO, conTonos, GRUPOS_BASE, GRUPO_V24, NOMBRE_ANTERIOR, NUEVAS_V24, GRUPO_ANTERIOR, grupoPorTipo, tonosDe } from './categorias.js';
 import { categorizar, aplicar, memoriaDe, detectarTitular } from './categorizar.js';
 import { entrenar } from './modelo.js';
-import { medir, calcularUmbral } from './medir.js';
+import { medir, calcularUmbral, conUmbral } from './medir.js';
 
 export { calcularUmbral };
 
@@ -99,6 +99,7 @@ export function ajustarMes(m, reglas = []) {
 // Categoriza movimientos nuevos antes de guardarlos.
 export async function categorizarNuevos(nuevos) {
   await consolidarImplicitos().catch(() => {});
+  await calibrar().catch(() => {}); // B-143
   const ctx = await contexto(nuevos);
   return nuevos.map((m) => ajustarMes(aplicar(m, categorizar(m, ctx)), ctx.mesSiguiente));
 }
@@ -282,7 +283,7 @@ export async function aprender(movs, categoria) {
     if (typeof m.prob === 'number' && propuesta) muestras.push([m.prob, propuesta === categoria]);
   }
   const recortadas = muestras.slice(-MUESTRAS_MAX);
-  await db.guardar('ajustes', { clave: 'aprendizaje', valor: { fuentes, muestras: recortadas, umbral: calcularUmbral(recortadas) } });
+  await db.guardar('ajustes', { clave: 'aprendizaje', valor: { ...prev, fuentes, muestras: recortadas, umbral: elegirUmbral(recortadas, prev.umbralMedido) } });
 }
 
 // Lo asignado solo y no corregido en 14 días cuenta como acierto (una vez).
@@ -292,16 +293,35 @@ export async function consolidarImplicitos(hoy = new Date().toISOString().slice(
   if (!movs.length) return 0;
   const prev = (await db.obtener('ajustes', 'aprendizaje'))?.valor || { fuentes: {}, muestras: [], umbral: 0.85 };
   const muestras = prev.muestras.concat(movs.map((m) => [m.prob, true])).slice(-MUESTRAS_MAX);
-  await db.guardar('ajustes', { clave: 'aprendizaje', valor: { ...prev, muestras, umbral: calcularUmbral(muestras) } });
+  await db.guardar('ajustes', { clave: 'aprendizaje', valor: { ...prev, muestras, umbral: elegirUmbral(muestras, prev.umbralMedido) } });
   await db.guardar('movimientos', ...movs.map((m) => ({ ...m, aprendido: true })));
   return movs.length;
 }
 
-export async function estadoAprendizaje() {
+// B-143: el umbral para asignar sola. Con pocas confirmaciones propias registradas (< 50), el que da la medición
+// hacia atrás (lo que ya confirmaste, recategorizado como si fuera nuevo); con más, el de tus confirmaciones.
+export const MUESTRAS_PROPIAS = 50;
+export function elegirUmbral(muestras, umbralMedido) {
+  if (muestras.length >= MUESTRAS_PROPIAS || umbralMedido == null) return calcularUmbral(muestras);
+  return umbralMedido;
+}
+
+// Calibra con la medición y guarda el umbral medido (al importar y al abrir Ajustes › Aprendizaje).
+export async function calibrar() {
   const ap = (await db.obtener('ajustes', 'aprendizaje'))?.valor || { fuentes: {}, muestras: [], umbral: 0.85 };
   const ctx = await contexto();
   const movs = await db.todos('movimientos');
-  return { ...ap, medida: medir(movs, { excel: ctx.excel, titular: ctx.titular, alias: ctx.alias, unir: ctx.unir, aprendizaje: ap }), entrenados: ctx.modelo.n };
+  const medida = medir(movs, { excel: ctx.excel, titular: ctx.titular, alias: ctx.alias, unir: ctx.unir, aprendizaje: { umbral: 0.85 } });
+  const umbralMedido = medida ? medida.umbralSugerido : null;
+  const nuevo = { ...ap, umbralMedido, umbral: elegirUmbral(ap.muestras || [], umbralMedido) };
+  if (nuevo.umbral !== ap.umbral || nuevo.umbralMedido !== ap.umbralMedido) await db.guardar('ajustes', { clave: 'aprendizaje', valor: nuevo });
+  return { ap: nuevo, medida, ctx };
+}
+
+export async function estadoAprendizaje() {
+  const { ap, medida, ctx } = await calibrar();
+  // La medida que se enseña usa el umbral con el que la app asigna ahora.
+  return { ...ap, medida: conUmbral(medida, ap.umbral), entrenados: ctx.modelo.n };
 }
 
 // Enlaza un ingreso con el gasto que devuelve y marca el gasto como compartido.

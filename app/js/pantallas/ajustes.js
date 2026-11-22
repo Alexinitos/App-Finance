@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { crearCopia, entregar, marcarCopia, restaurarCopia, esCopia } from '../copia.js';
 import { tienePin, establecerPin, quitarPin, minutosBloqueo } from '../bloqueo.js';
-import { estadoAprendizaje } from '../clasificador.js';
+import { estadoAprendizaje, categorias as leerCategorias } from '../clasificador.js';
 import { h, info, plural, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos, aplicarTema, etq, avisar } from '../ui.js';
 import { VERSION } from '../version.js';
 
@@ -77,11 +77,14 @@ export async function pintar(raiz, [seccionParam] = []) {
   const borrarTxt = h('input', { type: 'text', class: 'campo', placeholder: 'Escribe BORRAR', 'aria-label': 'Confirmar borrado' });
 
   const nIdeas = (await db.todos('ideas')).filter((x) => !x.hecha).length;
-  const NOMBRE_FUENTE = { biblioteca: 'Tu Excel', historial: 'Lo que ya categorizaste', comun: 'Marcas conocidas', modelo: 'Modelo que aprende', fijo: 'Importe fijo', persona: 'Por persona', mcc: 'Tipo de comercio', regla: 'Tus reglas', concepto: 'Concepto del banco', traspaso: 'Traspasos', parecido: 'Comercios parecidos', pista: 'Palabras clave' };
+  const NOMBRE_FUENTE = { biblioteca: 'Tu Excel', historial: 'Lo que ya categorizaste', comun: 'Marcas conocidas', modelo: 'Modelo que aprende', fijo: 'Importe fijo', persona: 'Por persona', mcc: 'Tipo de comercio', regla: 'Tus reglas', concepto: 'Concepto del banco', traspaso: 'Traspasos', parecido: 'Comercios parecidos', nombre: 'Palabra del nombre', pista: 'Palabras clave' };
   const secciones = {
     aprendizaje: ['Aprendizaje', async () => {
       const ap = await estadoAprendizaje();
       const fuentes = Object.entries(ap.fuentes || {}).sort((a, b) => b[1].t - a[1].t);
+      const nombreCat = new Map((await leerCategorias()).map((c) => [c.id, c.nombre]));
+      // B-144: dónde se equivoca más (de la medición): «real → propuesta», con la fuente que lo propuso.
+      const fallos = (ap.medida?.confusiones || []).slice(0, 5).map(([k, n]) => { const [par, fuente] = k.split('·'); const [real, prop] = par.split('→'); return { real, prop, fuente, n }; });
       return [
         h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Asigna sola desde'), h('span', { class: 'sub' }, 'Por debajo, te pregunta')), h('b', { id: 'umbral' }, Math.round(ap.umbral * 100) + ' %')),
         h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Movimientos aprendidos')), h('b', {}, String(ap.entrenados))),
@@ -89,6 +92,9 @@ export async function pintar(raiz, [seccionParam] = []) {
           h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Acierto en lo que asigna sola'), h('span', { class: 'sub' }, `Medido con tus ${ap.medida.n} confirmados`, info('Recorre lo que ya confirmaste como si fuera nuevo, sin contar tus reglas. Se calcula en este dispositivo.'))),
             h('b', { id: 'acierto-medido' }, ap.medida.acierto == null ? '—' : Math.round(ap.medida.acierto * 100) + ' %')),
           h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Se asignan solos')), h('b', { id: 'cobertura' }, Math.round(ap.medida.cobertura * 100) + ' %')),
+          fallos.length ? h('details', { class: 'mas-cats', id: 'confusiones' }, h('summary', {}, 'Dónde se equivoca más'),
+            fallos.map((f) => h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, `${nombreCat.get(f.real) || f.real} → ${nombreCat.get(f.prop) || f.prop}`),
+              h('span', { class: 'sub' }, NOMBRE_FUENTE[f.fuente] || f.fuente)), h('b', {}, `${f.n}×`)))) : null,
         ] : h('p', { class: 'sec' }, 'El acierto se mide a partir de 30 movimientos confirmados.'),
         fuentes.length ? h('div', { class: 'dia' }, 'Acierto por fuente') : null,
         fuentes.map(([f, x]) => h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, NOMBRE_FUENTE[f] || f), h('span', { class: 'sub' }, `${x.a} de ${x.t}`)), h('b', {}, Math.round((x.a / Math.max(1, x.t)) * 100) + ' %'))),

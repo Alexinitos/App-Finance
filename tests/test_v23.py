@@ -1,5 +1,6 @@
 """v2.3 · precios con respaldo, categorización (medir y pistas nuevas), importar varios ficheros y Apple Pay."""
 import json
+import re
 import pathlib
 import subprocess
 
@@ -93,7 +94,7 @@ def test_ajustes_muestra_el_acierto_medido(pagina):
       await db.guardar('movimientos', ...movs.map((m) => ({ ...m, comercio: normalizarComercio(m.descripcion, m.concepto).clave })));
     }""", movs)
     ir_a(pagina, "ajustes/aprendizaje")
-    expect(pagina.locator("#acierto-medido")).to_have_text("100 %")
+    expect(pagina.locator("#acierto-medido")).to_have_text(re.compile(r"^(9[5-9]|100) %$"))  # v2.6: con el umbral calibrado, al menos el 95 %
     expect(pagina.locator("#cobertura")).to_contain_text("%")
     assert not pagina.errores
 
