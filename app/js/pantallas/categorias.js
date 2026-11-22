@@ -42,6 +42,7 @@ export async function pintar(raiz) {
     h('div', { class: 'cab-grande' }, h('h1', {}, 'Categorías'), info('Cada grupo tiene su color y su presupuesto; las subcategorías lo heredan. Mejor no más de 6 grupos de gasto.')),
     h('section', { class: 't', id: 'lista-grupos' }, gs.map(grupo)),
     h('button', { type: 'button', class: 'boton-pastilla centrado', onclick: () => editarGrupo(null) }, icono('M12 5v14M5 12h14'), 'Nuevo grupo'),
+    h('a', { class: 't fila2', href: '#/asistente/categorias', id: 'rehacer-presupuesto' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Rehacer el presupuesto'), h('span', { class: 'sub' }, 'Paso a paso, con tus medias')), icono('M9.5 6 15.5 12l-6 6')),
     h('a', { class: 't fila2', href: '#/biblioteca' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Comercios'), h('span', { class: 'sub' }, 'Nombres y categoría de cada comercio')), icono('M9.5 6 15.5 12l-6 6')),
   );
 

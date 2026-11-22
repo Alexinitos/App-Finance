@@ -8,7 +8,7 @@ import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
 // B-078: cada pantalla se carga al entrar en ella por primera vez.
 // v2.4 (B-121): fuera Ideas y Preguntar a la IA; Semana y Cargos fijos viven en Análisis (las rutas antiguas llevan allí).
 const PANTALLAS = ['inicio', 'movimientos', 'importar', 'revisar', 'categorias', 'presupuesto', 'rutina', 'movimiento', 'ajustes', 'reglas',
-  'patrimonio', 'analisis', 'biblioteca', 'categoria', 'bienvenida', 'apunte'];
+  'patrimonio', 'analisis', 'biblioteca', 'categoria', 'bienvenida', 'apunte', 'asistente'];
 const REDIRIGIR = { semana: 'analisis/semana', recurrentes: 'analisis/fijos' };
 const cargadas = new Map();
 function cargar(nombre) {
