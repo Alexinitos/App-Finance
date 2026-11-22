@@ -70,13 +70,20 @@ export function nombreMovimiento(m) {
 }
 
 // cats: Map id → categoría. Pulsar la fila abre Revisar para ese movimiento.
-export function filaMovimiento(m, cats = new Map(), { enlace = true } = {}) {
+// v2.4: marcas «al momento» (Apple Pay, B-119), «empresa» (dieta, B-125) y «suscripción» (B-131).
+export function filaMovimiento(m, cats = new Map(), { enlace = true, suscripciones = null } = {}) {
   const cat = (m.categoria && cats.get(m.categoria)) || PENDIENTE;
   const pendiente = !m.categoria;
-  const ic = h('span', { class: 'icono' }, icono(cat.icono));
+  const ic = h('span', { class: 'icono' + (m.provisional ? ' pendiente-apunte' : '') }, icono(cat.icono));
   ic.style.background = cat.fondo;
   ic.style.color = cat.tinta;
-  const sub = h('span', { class: 'sub' + (pendiente ? ' pendiente' : '') }, (pendiente ? (m.sugerencia && cats.get(m.sugerencia) ? `¿${cats.get(m.sugerencia).nombre}?` : 'Por revisar') : cat.nombre) + (m.nota ? ` · ${m.nota}` : ''));
+  const marcas = [
+    m.provisional ? h('span', { class: 'marca momento' }, icono('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2'), 'al momento') : null,
+    m.dieta ? h('span', { class: 'marca empresa' }, icono('M4 8h16v11H4zM9 8V5h6v3'), 'empresa') : null,
+    suscripciones?.has(m.id) ? h('span', { class: 'marca susc' }, icono('M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4'), 'suscripción') : null,
+  ].filter(Boolean);
+  const sub = h('span', { class: 'sub' + (pendiente ? ' pendiente' : '') }, marcas,
+    (pendiente ? (m.sugerencia && cats.get(m.sugerencia) ? `¿${cats.get(m.sugerencia).nombre}?` : 'Por revisar') : cat.nombre) + (m.nota ? ` · ${m.nota}` : ''));
   return h(enlace ? 'a' : 'div', { class: 'fila', href: enlace ? (pendiente ? `#/revisar/${m.id}` : `#/movimiento/${m.id}`) : null },
     ic,
     h('div', { class: 'txt' }, h('span', { class: 'nom' }, m.nombre || nombreMovimiento(m)), sub),

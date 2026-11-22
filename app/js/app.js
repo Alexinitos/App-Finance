@@ -6,8 +6,10 @@ import { VERSION } from './version.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
 
 // B-078: cada pantalla se carga al entrar en ella por primera vez.
+// v2.4 (B-121): fuera Ideas y Preguntar a la IA; Semana y Cargos fijos viven en Análisis (las rutas antiguas llevan allí).
 const PANTALLAS = ['inicio', 'movimientos', 'importar', 'revisar', 'categorias', 'presupuesto', 'rutina', 'movimiento', 'ajustes', 'reglas',
-  'recurrentes', 'patrimonio', 'analisis', 'ideas', 'biblioteca', 'categoria', 'semana', 'bienvenida', 'ia'];
+  'patrimonio', 'analisis', 'biblioteca', 'categoria', 'bienvenida', 'apunte'];
+const REDIRIGIR = { semana: 'analisis/semana', recurrentes: 'analisis/fijos' };
 const cargadas = new Map();
 function cargar(nombre) {
   if (!cargadas.has(nombre)) cargadas.set(nombre, import(`./pantallas/${nombre}.js`).catch((e) => { cargadas.delete(nombre); throw e; }));
@@ -35,7 +37,8 @@ vigilar();
 async function navegar() {
   const mio = ++turno;
   await listo;
-  let [ruta, ...params] = (location.hash.replace(/^#\//, '') || 'inicio').split('/');
+  let [ruta, ...params] = (location.hash.replace(/^#\//, '') || 'inicio').split('?')[0].split('/');
+  if (REDIRIGIR[ruta]) { location.replace('#/' + REDIRIGIR[ruta] + (params.length ? '/' + params.join('/') : '')); return; }
   // B-071: primer uso. Sin datos y sin haber visto la bienvenida, se muestra antes que Inicio.
   // Solo en la primera pantalla tras abrir la app.
   if (mio === 1 && ruta === 'inicio') {
@@ -44,6 +47,7 @@ async function navegar() {
   const pantalla = await cargar(PANTALLAS.includes(ruta) ? ruta : 'inicio');
   document.querySelectorAll('.barra a').forEach((a) => {
     if (a.dataset.ruta === ruta) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    moverMarcaPestaña();
   });
   // Se pinta fuera de pantalla y solo se coloca si nadie ha navegado mientras tanto.
   const borrador = document.createElement('div');
@@ -92,3 +96,25 @@ if ('serviceWorker' in navigator) {
 // B-068: sin zoom con gestos (iOS ignora en parte user-scalable=no).
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+
+// Motion 6: la marca de la pestaña activa se desliza por la barra flotante (en el ordenador, la barra lateral no la usa).
+const marca = document.createElement('span');
+marca.className = 'marca-tab';
+marca.setAttribute('aria-hidden', 'true');
+document.querySelector('.barra').prepend(marca);
+function moverMarcaPestaña() {
+  const barra = document.querySelector('.barra');
+  const activa = barra.querySelector('a[aria-current=page] .pastilla-tab');
+  if (!activa || matchMedia('(min-width: 1024px)').matches) { marca.style.opacity = '0'; return; }
+  const rb = barra.getBoundingClientRect();
+  const ra = activa.getBoundingClientRect();
+  const primera = marca.style.opacity !== '1';
+  if (primera) marca.style.transition = 'none';
+  marca.style.width = ra.width + 'px';
+  marca.style.height = ra.height + 'px';
+  marca.style.top = (ra.top - rb.top) + 'px';
+  marca.style.transform = `translateX(${ra.left - rb.left}px)`;
+  marca.style.opacity = '1';
+  if (primera) requestAnimationFrame(() => { marca.style.transition = ''; });
+}
+window.addEventListener('resize', moverMarcaPestaña);

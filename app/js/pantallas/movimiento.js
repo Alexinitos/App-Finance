@@ -2,7 +2,9 @@
 import * as db from '../db.js';
 import { categorias, enlazarDevolucion } from '../clasificador.js';
 import { miParte, teDeben, sugerirDevolucion } from '../compartidos.js';
-import { h, refrescar, poner, icono, euros, nombreDia, mapaCategorias, leerEuros, avisar } from '../ui.js';
+import { h, refrescar, poner, icono, euros, nombreDia, mapaCategorias, leerEuros, avisar, segmentado, MESES_LARGOS } from '../ui.js';
+import { dietasPendientes, mesRelativo } from '../calculos.js';
+import { NOMBRES_BANCO } from '../bancos.js';
 
 export async function pintar(raiz, [idParam] = []) {
   const id = decodeURIComponent(idParam || '');
@@ -46,6 +48,56 @@ export async function pintar(raiz, [idParam] = []) {
         } }, h('option', { value: '' }, vinculado ? 'Quitar enlace' : 'Es la devolución de un gasto…'),
           gastos.map((g) => h('option', { value: g.id, selected: g.id === m.reembolsa }, `${nombreDia(g.fecha)} · ${g.nombre} · ${euros(-g.importe)}`))))];
   }
+
+  // B-125: dieta de empresa (gastos) o reembolso de dietas (ingresos).
+  let dieta = null;
+  if (m.importe < 0) {
+    const todosMovs = await db.todos('movimientos');
+    const cobrada = todosMovs.find((x) => x.importe > 0 && x.dietas?.includes(m.id));
+    dieta = h('section', { class: 't' },
+      h('label', { class: 'fila2' }, h('span', { class: 'chip-cat p dieta-ic' }, icono('M4 8h16v11H4zM9 8V5h6v3')),
+        h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'Dietas empresa')),
+        h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: !!m.dieta, 'aria-label': 'Dietas empresa', id: 'interruptor-dieta',
+          onchange: (e) => guardar({ dieta: e.target.checked }) })),
+      m.dieta ? h('div', { class: 'fila2' }, h('span', { class: 'chip-cat p dieta-ic' }, icono('M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4')),
+        h('span', { class: 'txt' }, h('span', { class: 'nom', id: 'estado-dieta' }, cobrada ? 'Cobrada' : 'En camino'),
+          h('span', { class: 'sub' }, cobrada ? `Con ${cobrada.nombre} del ${nombreDia(cobrada.fecha)}` : 'Se une al reembolso de la empresa cuando llegue'))) : null);
+  } else if (m.importe > 0) {
+    const pend = dietasPendientes(await db.todos('movimientos'));
+    const lista = pend.lista.filter((d) => d.fecha <= m.fecha);
+    if (m.dietas?.length || lista.length) {
+      const total = lista.reduce((s, d) => s - d.importe, 0);
+      dieta = h('section', { class: 't t-pad' }, m.dietas?.length
+        ? [h('p', { class: 'ok sin-margen' }, `Reembolso de ${m.dietas.length === 1 ? '1 dieta' : m.dietas.length + ' dietas'}`),
+          h('button', { type: 'button', class: 'enlace', onclick: () => guardar({ dietas: null }) }, 'Quitar enlace')]
+        : [h('p', { class: 'sin-margen' }, `Tienes ${euros(total)} en dietas por cobrar.`),
+          h('button', { type: 'button', class: 'boton sec-boton', id: 'unir-dietas', onclick: async () => {
+            await guardar({ dietas: lista.map((d) => d.id), categoria: m.categoria || 'reembolsos', revisado: true, sugerencia: null });
+            avisar('Unido a las dietas', { accion: 'Deshacer', alPulsar: async () => { await db.guardar('movimientos', m); refrescar(); } });
+          } }, 'Es el reembolso de las dietas')]);
+    }
+  }
+
+  // B-128: mes en que cuenta. Para un comercio, «hacerlo siempre» si llega a partir de ese día.
+  const mesReal = m.fecha.slice(0, 7);
+  const anterior = mesRelativo(mesReal, -1), siguiente = mesRelativo(mesReal, 1);
+  const actualMes = m.mesCuenta || mesReal;
+  const nombreMes = (x) => MESES_LARGOS[Number(x.slice(5)) - 1];
+  const reglasMes = (await db.obtener('ajustes', 'mesSiguiente'))?.valor || [];
+  const reglaMes = m.comercio ? reglasMes.find((r) => r.comercio === m.comercio) : null;
+  const cuentaEn = h('section', { class: 't' },
+    h('div', { class: 'fila2' }, h('span', { class: 'chip-cat p' }, icono('M7 3v3M17 3v3M4 8h16M5 5h14v15H5z')),
+      h('span', { class: 'txt' }, h('span', { class: 'nom', id: 'cuenta-en' }, `Cuenta en ${nombreMes(actualMes).toLowerCase()}`),
+        actualMes !== mesReal ? h('span', { class: 'sub' }, `Llegó el ${Number(m.fecha.slice(8))} de ${nombreMes(mesReal).toLowerCase()}`) : null)),
+    h('div', { class: 't-pad sin-arriba' }, segmentado([[anterior, nombreMes(anterior)], [mesReal, nombreMes(mesReal)], [siguiente, nombreMes(siguiente)]], actualMes,
+      (v) => guardar({ mesCuenta: v === mesReal ? null : v, mesCuentaManual: v !== mesReal }), { etiqueta: 'Mes en que cuenta', claro: true })),
+    m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio) && actualMes === siguiente ? h('label', { class: 'fila2' },
+      h('span', { class: 'txt' }, h('span', { class: 'nom' }, `Hacerlo siempre con ${m.nombre}`), h('span', { class: 'sub' }, `Si llega a partir del día ${Number(m.fecha.slice(8))}, cuenta en el mes siguiente`)),
+      h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: !!reglaMes, 'aria-label': 'Hacerlo siempre', onchange: async (e) => {
+        const otras = reglasMes.filter((r) => r.comercio !== m.comercio);
+        await db.guardar('ajustes', { clave: 'mesSiguiente', valor: e.target.checked ? [...otras, { comercio: m.comercio, desdeDia: Number(m.fecha.slice(8)) }] : otras });
+        avisar(e.target.checked ? 'Se hará siempre' : 'Ya no se hará solo');
+      } })) : null);
 
   // B-085: gasto compartido.
   let compartido = null;
@@ -102,11 +154,16 @@ export async function pintar(raiz, [idParam] = []) {
       h('span', { class: 'sec' }, nombreDia(m.fecha)),
       h('h1', { class: 'comercio' }, m.nombre || m.descripcion),
       h('span', { class: 'bruto' }, m.descripcion || m.concepto),
-      h('span', { class: 'importe' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true }))),
+      h('span', { class: 'importe' + (m.importe > 0 ? ' ingreso' : '') }, m.importe < 0 ? euros(-m.importe) : euros(m.importe, { signo: true })),
+      m.provisional ? h('span', { class: 'marca momento' }, icono('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2'), 'Pagado con Apple Pay · esperando al banco')
+        : m.provisionalDe ? h('span', { class: 'marca momento' }, icono('m5 12.5 4.5 4.5L19 7.5'), `Pagado con Apple Pay · confirmado por ${NOMBRES_BANCO[m.banco] || m.banco}`)
+        : m.banco ? h('span', { class: 'cuenta-chip' }, NOMBRES_BANCO[m.banco] || m.banco) : null),
     h('a', { class: 'tarjeta fila', href: `#/revisar/${encodeURIComponent(m.id)}` }, ic,
       h('span', { class: 'txt' }, h('span', { class: 'nom' }, m.partes?.length ? 'Dividido' : cat ? cat.nombre : 'Por revisar'),
         h('span', { class: 'sub' }, m.partes?.length ? m.partes.map((p) => `${mapa.get(p.categoria)?.nombre} ${euros(Math.abs(p.importe))}`).join(' · ') : 'Cambiar categoría')),
       icono('M9 5.5 15.5 12 9 18.5')),
+    dieta,
+    cuentaEn,
     h('div', { class: 'dia' }, 'Nota'),
     h('div', { class: 'tarjeta' }, h('textarea', { class: 'campo area', rows: '2', placeholder: 'Ej.: cena de cumpleaños de Ana', 'aria-label': 'Nota del movimiento',
       onchange: async (e) => { await db.guardar('movimientos', { ...(await db.obtener('movimientos', m.id)), nota: e.target.value.trim() || null }); avisar('Nota guardada'); } }, m.nota || '')),

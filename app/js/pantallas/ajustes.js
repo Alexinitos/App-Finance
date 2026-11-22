@@ -3,7 +3,7 @@ import * as db from '../db.js';
 import { crearCopia, entregar, marcarCopia, restaurarCopia, esCopia } from '../copia.js';
 import { tienePin, establecerPin, quitarPin, minutosBloqueo } from '../bloqueo.js';
 import { estadoAprendizaje } from '../clasificador.js';
-import { h, info, plural, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos, aplicarTema } from '../ui.js';
+import { h, info, plural, poner, refrescar, icono, ICONOS, nombreDia, hoyISO, setOcultos, importesOcultos, aplicarTema, etq, avisar } from '../ui.js';
 import { VERSION } from '../version.js';
 
 export async function pintar(raiz, [seccionParam] = []) {
@@ -95,6 +95,20 @@ export async function pintar(raiz, [seccionParam] = []) {
         h('p', { class: 'pie izq' }, 'Se ajusta solo: las fuentes que fallan pesan menos y el umbral busca acertar el 95 %.'),
       ];
     }],
+    // B-119: cómo instalar el atajo de Apple Pay (4 pasos).
+    atajo: ['Atajo de Apple Pay', () => {
+      const url = location.href.split('#')[0] + '#/apunte?importe=';
+      const paso = (n, t, d) => h('div', { class: 'fila2 paso' }, h('b', { class: 'num-paso' }, String(n)), h('span', { class: 'txt' }, h('span', { class: 'nom' }, t), d ? h('span', { class: 'sub ajustable' }, d) : null));
+      return [
+        paso(1, 'Abre Atajos › Automatización', 'Nueva automatización › Cartera › Transacción'),
+        paso(2, 'Elige tus tarjetas', 'Y «Ejecutar inmediatamente»'),
+        paso(3, 'Añade «Abrir URL»', `${url}[Importe]&comercio=[Comercio]&fecha=[Fecha]`),
+        paso(4, 'Paga con Apple Pay', 'El pago aparece en Movimientos con la marca «al momento»'),
+        h('button', { type: 'button', class: 'boton sec-boton', onclick: async () => { try { await navigator.clipboard.writeText(url + '[Importe]&comercio=[Comercio]&fecha=[Fecha]'); avisar('Dirección copiada'); } catch { /* sin portapapeles */ } } }, 'Copiar la dirección'),
+        h('p', { class: 'pie izq' }, 'Con la app instalada en la pantalla de inicio, iPhone abre el enlace en Safari, que guarda sus datos aparte: el pago puede no verse en la app instalada.',
+          info('Es una limitación de iOS con las apps web. Mientras tanto, el pago real llega igualmente al importar el extracto.')),
+      ];
+    }],
     copia: ['Copia de seguridad', () => [
       h('p', { class: ultimaCopia ? 'sec' : 'aviso' }, ultimaCopia ? `Última copia: ${nombreDia(ultimaCopia)}` : 'Aún no has hecho ninguna copia',
         info('Se cifra con tu contraseña. Guárdala en Archivos o iCloud; sin la contraseña no se puede abrir. Te lo recordamos cada 7 días y tras importar.')),
@@ -128,33 +142,34 @@ export async function pintar(raiz, [seccionParam] = []) {
     return poner(raiz, h('a', { class: 'enlace', href: '#/ajustes' }, '‹ Ajustes'), h('h1', {}, titulo), h('div', { class: 'tarjeta ajustes' }, await cuerpo()));
   }
 
-  // Menú
+  // Menú (v2.4): tus datos, seguridad y app, como en el lienzo.
   const op = (href, icon, color, texto, detalle) => {
-    const ic = h('span', { class: 'icono pequeno-m' }, icono(icon));
+    const ic = h('span', { class: 'chip-cat p' }, icono(icon));
     ic.style.background = `var(--c-${color}-f)`; ic.style.color = `var(--c-${color}-t)`;
-    return h('a', { class: 'fila', href }, ic, h('span', { class: 'txt' }, h('span', { class: 'nom' }, texto), detalle ? h('span', { class: 'sub' }, detalle) : null), icono('M9 5.5 15.5 12 9 18.5'));
+    return h('a', { class: 'fila2', href }, ic, h('span', { class: 'txt' }, h('span', { class: 'nom' }, texto)), detalle ? h('span', { class: 'der-sec' }, detalle) : null, icono('M9.5 6 15.5 12l-6 6'));
   };
+  const nCats = (await db.todos('categorias')).filter((c) => !c.oculta).length;
+  const ap = await estadoAprendizaje().catch(() => null);
   poner(raiz,
     h('a', { class: 'enlace', href: '#/inicio' }, '‹ Inicio'),
     h('h1', {}, 'Ajustes'),
-    h('div', { class: 'lista menu' },
-      op('#/ideas/idea', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z', 'ocre', 'Ideas y mejoras', nIdeas ? `${nIdeas} pendientes` : 'Apunta lo que se te ocurra'),
-      op('#/ideas/problema', 'M12 8v5M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z', 'rosa', 'Reportar un problema'),
-      op('#/ajustes/copia', 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', 'verde', 'Copia de seguridad', ultimaCopia ? `Última: ${nombreDia(ultimaCopia)}` : 'Sin copia')),
-    h('div', { class: 'lista menu' },
-      op('#/biblioteca', 'M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5 1z', 'morado', 'Biblioteca de comercios'),
-      op('#/categorias', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', 'azul', 'Categorías'),
-      op('#/ajustes/aprendizaje', 'M3.5 17 9.5 11l4 4 7-7.5M15 7.5h5.5V13', 'verde', 'Aprendizaje', 'Cómo acierta la categorización'),
-      op('#/reglas', 'M5 7h14M5 12h10M5 17h6', 'turquesa', 'Reglas aprendidas', `${reglas.filter((r) => r.origen === 'usuario').length} tuyas · ${reglas.filter((r) => r.origen === 'excel').length} de tu Excel`),
-      op('#/recurrentes', 'M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'naranja', 'Cargos fijos y avisos'),
-      op('#/rutina', 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14', 'azul', 'Rutina de importación')),
-    h('div', { class: 'lista menu' },
-      op('#/ajustes/seguridad', 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', 'gris', 'Seguridad', pin ? 'PIN activado' : 'Sin PIN'),
-      op('#/ajustes/apariencia', 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z', 'gris', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema]),
-      op('#/ajustes/almacenamiento', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', 'gris', 'Almacenamiento', plural(nMov, 'movimiento'))),
-    h('div', { class: 'lista menu' },
-      op('#/ia', 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6', 'morado', 'Preguntar a la IA', 'Resumen anónimo para Claude'),
-      op('#/bienvenida', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16v-4M12 8h.01', 'azul', 'Ver la bienvenida')),
-    h('p', { class: 'pie' }, `Versión ${VERSION}`),
+    etq('Tus datos'),
+    h('div', { class: 't menu' },
+      op('#/categorias', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', 'naranja', 'Categorías', String(nCats)),
+      op('#/biblioteca', 'M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9 20v-5h6v5', 'naranja', 'Comercios'),
+      op('#/reglas', 'M5 7h14M5 12h10M5 17h6', 'naranja', 'Reglas', String(reglas.filter((r) => r.origen === 'usuario').length)),
+      op('#/ajustes/aprendizaje', 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6', 'verde', 'Aprendizaje', ap?.medida?.acierto != null ? Math.round(ap.medida.acierto * 100) + ' %' : ''),
+      op('#/importar', 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14', 'gris', 'Importar y rutina'),
+      op('#/ajustes/atajo', 'M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z', 'gris', 'Atajo de Apple Pay')),
+    etq('Seguridad'),
+    h('div', { class: 't menu' },
+      op('#/ajustes/copia', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', 'azul', 'Copia cifrada', ultimaCopia ? nombreDia(ultimaCopia).toLowerCase() : 'Sin copia'),
+      op('#/ajustes/seguridad', 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', 'azul', 'Bloqueo con PIN', pin ? 'Sí' : 'No')),
+    etq('App'),
+    h('div', { class: 't menu' },
+      op('#/ajustes/apariencia', 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z', 'morado', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema]),
+      op('#/ajustes/almacenamiento', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', 'gris', 'Almacenamiento', uso ? Math.ceil(uso.usage / 1024 / 102.4) / 10 + ' MB' : ''),
+      op('#/bienvenida', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16v-4M12 8h.01', 'gris', 'Ver la bienvenida')),
+    h('p', { class: 'pie' }, `Finanzas ${VERSION} · tus datos solo están en este dispositivo`),
   );
 }
