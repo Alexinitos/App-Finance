@@ -387,7 +387,7 @@ export function abrirHoja(construir, { etiqueta = 'Hoja' } = {}) {
     let y0 = null;
     const zona = [asa, cuerpo.querySelector('.cab')].filter(Boolean);
     for (const z of zona) {
-      z.addEventListener('pointerdown', (e) => { y0 = e.clientY; hoja.classList.add('arrastrando'); try { z.setPointerCapture(e.pointerId); } catch { /* sin captura */ } });
+      z.addEventListener('pointerdown', (e) => { if (e.target.closest('button, input, a, select')) return; y0 = e.clientY; hoja.classList.add('arrastrando'); try { z.setPointerCapture(e.pointerId); } catch { /* sin captura */ } });
       z.addEventListener('pointermove', (e) => { if (y0 === null) return; const dy = Math.max(0, e.clientY - y0); hoja.style.transform = `translateY(${dy}px)`; });
       const fin = (e) => { if (y0 === null) return; const dy = e.clientY - y0; y0 = null; hoja.classList.remove('arrastrando'); hoja.style.transform = ''; if (dy > 90) cerrar(undefined); };
       z.addEventListener('pointerup', fin); z.addEventListener('pointercancel', fin);

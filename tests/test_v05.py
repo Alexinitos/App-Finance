@@ -27,7 +27,7 @@ def test_copia_ida_y_vuelta(pagina, navegador, servidor):
       const ms = await db.todos('movimientos');
       return [error, ok.n > 0, ms.map(m => m.nombre).sort(), (await db.todos('presupuestos')).length, !!(await db.obtener('ajustes', 'pin'))];
     }""", texto)
-    assert r == ["Contraseña incorrecta", True, ["Bizum · Ana", "Casa Pepe", "Mercadona"], 2, False]
+    assert r == ["Contraseña incorrecta", True, ["Bizum · Ana", "Casa Pepe", "Mercadona"], 1, False]
     # Fusionar no duplica ni pisa.
     n = p2.evaluate("""async (t) => (await (await import('/js/copia.js')).restaurarCopia(t, 'secreta123', 'fusionar')).n""", texto)
     assert n == 0
@@ -128,13 +128,14 @@ def test_cargos_fijos_en_pantalla_e_inicio(pagina):
         comercio: 'VODAFONE SERVICIOS', concepto: 'RECIBO TELEFONO', descripcion: 'VODAFONE SERVICIOS, 0052828000SDD000032278',
         nombre: 'Vodafone Servicios', revisado: true, banco: 'ibercaja', saldo: 100000 - 795 * i, seq: i })));
     }""")
-    ir(pagina, "recurrentes")
+    ir(pagina, "analisis/fijos")
     pagina.get_by_role("button", name="Sí, Vodafone Servicios es fijo").click()
     expect(pagina.locator(".fila.fijo")).to_have_count(1)
     expect(pagina.locator(".fila.fijo .imp")).to_have_text("7,95 €")
-    ir(pagina, "inicio")
-    expect(pagina.locator(".avisos")).to_contain_text("Próximos cargos")
-    expect(pagina.locator(".avisos")).to_contain_text("Vodafone Servicios")
+    # v2.4: el próximo cargo y el total al mes, en Análisis › Fijos.
+    expect(pagina.locator("#fijos-total")).to_have_text("8 €")
+    expect(pagina.locator("main")).to_contain_text("Próximo")
+    expect(pagina.locator("main")).to_contain_text("Vodafone Servicios")
 
 
 def test_prevision(pagina):

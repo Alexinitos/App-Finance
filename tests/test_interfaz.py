@@ -58,7 +58,7 @@ def importar(pagina, tmp_path):
 def test_deshacer_en_revisar(pagina, tmp_path):
     importar(pagina, tmp_path)
     pagina.get_by_role("button", name="Otra categoría").click()
-    hoja = pagina.get_by_role("dialog", name="Elige categoría")
+    hoja = pagina.get_by_role("dialog", name="Otra categoría")
     hoja.get_by_label("Buscar categoría").fill("super")
     hoja.get_by_role("button", name="Supermercado").click()
     pagina.get_by_role("button", name="Confirmar 2").click()
@@ -77,7 +77,7 @@ def test_deshacer_en_revisar(pagina, tmp_path):
 def test_filtro_por_categoria_y_total_del_dia(pagina, tmp_path):
     importar(pagina, tmp_path)
     ir_a(pagina, "movimientos")
-    expect(pagina.locator(".dia-cab").first).to_contain_text("41,26 €")  # dos compras de 20,63 € el mismo día
+    expect(pagina.locator(".dia-mov").first).to_contain_text("41,26 €")  # dos compras de 20,63 € el mismo día
     pagina.get_by_role("button", name="Filtrar por categoría").click()
     pagina.get_by_role("dialog", name="Filtrar por categoría").get_by_role("button", name="Sueldo").first.click()
     expect(pagina.locator(".grupos .fila")).to_have_count(1)

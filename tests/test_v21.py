@@ -149,7 +149,7 @@ def test_revisar_enlaza_bizum_con_cena(pagina):
     }""")
     assert r == [{"personas": 3}, "cena", "restaurante"]
     # La cena aparece en «Te deben» con lo que falta (20 €).
-    ir_a(pagina, "analisis/2026-10")
+    ir_a(pagina, "analisis/todos/2026-10")
     expect(pagina.locator("#te-deben")).to_contain_text("20")
 
 
