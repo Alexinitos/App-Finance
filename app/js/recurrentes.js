@@ -68,6 +68,16 @@ export function detectar(movs, tipos = new Map()) {
   return salida.sort((a, b) => (a.proxima > b.proxima ? 1 : -1));
 }
 
+// Mediana de una lista ordenada sin una aparición de v (que está en la lista).
+function medianaSin(ord, v) {
+  let lo = 0;
+  let hi = ord.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (ord[mid] < v) lo = mid + 1; else hi = mid; }
+  const n = ord.length - 1;
+  const en = (k) => (k < lo ? ord[k] : ord[k + 1]);
+  return n % 2 ? en((n - 1) / 2) : (en(n / 2 - 1) + en(n / 2)) / 2;
+}
+
 // Gastos inusuales de los últimos `dias`: mucho más caros que lo normal en ese comercio o categoría.
 export function inusuales(movs, hoy, dias = 45) {
   const desde = sumarDias(hoy, -dias);
@@ -78,18 +88,22 @@ export function inusuales(movs, hoy, dias = 45) {
     if (m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio)) (porComercio.get(m.comercio) || porComercio.set(m.comercio, []).get(m.comercio)).push(m);
     (porCategoria.get(m.categoria) || porCategoria.set(m.categoria, []).get(m.categoria)).push(m);
   }
+  // Importes de cada grupo ordenados una sola vez; la mediana «de los demás» quita el propio movimiento.
+  const ordenar = (mapa) => new Map([...mapa].map(([k, l]) => [k, l.map((x) => -x.importe).sort((a, b) => a - b)]));
+  const ordC = ordenar(porComercio);
+  const ordK = ordenar(porCategoria);
   const avisos = [];
   for (const m of movs) {
     if (m.importe >= 0 || m.fecha < desde || !m.categoria || m.partes?.length) continue;
     const abs = -m.importe;
-    const otrosC = (porComercio.get(m.comercio) || []).filter((x) => x.id !== m.id).map((x) => -x.importe);
-    if (otrosC.length >= 3) {
-      const med = mediana(otrosC);
+    const lc = ordC.get(m.comercio);
+    if (lc && lc.length - 1 >= 3) {
+      const med = medianaSin(lc, abs);
       if (abs > med * 2 && abs - med > 2000) { avisos.push({ id: 'inusual:' + m.id, tipo: 'comercio', mov: m, normal: med }); continue; }
     }
-    const otrosK = (porCategoria.get(m.categoria) || []).filter((x) => x.id !== m.id).map((x) => -x.importe);
-    if (otrosK.length >= 5) {
-      const med = mediana(otrosK);
+    const lk = ordK.get(m.categoria);
+    if (lk && lk.length - 1 >= 5) {
+      const med = medianaSin(lk, abs);
       if (abs > med * 4 && abs > 5000) avisos.push({ id: 'inusual:' + m.id, tipo: 'categoria', mov: m, normal: med });
     }
   }

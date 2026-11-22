@@ -110,18 +110,6 @@ export async function pintar(raiz, [mesParam] = []) {
     refrescar();
   }
 
-  // Sin presupuesto: empezar con la media de los 3 meses anteriores de cada grupo de gasto (redondeada a 10 €).
-  async function sugerir() {
-    const meses = [1, 2, 3].map((d) => mesRelativo(mes, -d)).filter((mm) => movs.some((x) => x.fecha.startsWith(mm)));
-    if (!meses.length) { avisar('Aún no hay meses anteriores para calcular la media'); return; }
-    const suma = new Map();
-    for (const mm of meses) for (const [g, v] of porGrupo(totales(movs, tipos, ...rangoMes(mm)).gasto, cats)) suma.set(g, (suma.get(g) || 0) + v);
-    const nuevos = [...suma].map(([g, v]) => ({ id: 'g:' + g, importe: Math.ceil(v / meses.length / 1000) * 1000 })).filter((p) => p.importe > 0 && !base.has(p.id));
-    if (nuevos.length) await db.guardar('presupuestos', ...nuevos);
-    avisar(plural(nuevos.length, 'grupo') + ' con la media', { accion: 'Deshacer', alPulsar: async () => { for (const p of nuevos) await db.borrar('presupuestos', p.id); refrescar(); } });
-    refrescar();
-  }
-
   const gGasto = gs.filter((g) => g.tipo === 'gasto');
   const gIngreso = gs.filter((g) => g.tipo === 'ingreso');
   const gAhorro = gs.filter((g) => g.tipo === 'ahorro');
@@ -143,8 +131,8 @@ export async function pintar(raiz, [mesParam] = []) {
         h('span', { class: 'rotulo' }, `${porGastar >= 0 ? 'Por gastar' : 'Te has pasado'} en ${MESES_LARGOS[m - 1].toLowerCase()}${a !== Number(hoy.slice(0, 4)) ? ' ' + a : ''}`),
         h('span', { class: 'cifra num' + (porGastar < 0 ? ' rojo' : ''), id: 'por-gastar' }, eurosRedondo(Math.abs(porGastar)).replace(/\s?€$/, ''), h('small', {}, ' €')),
         pasados ? h('span', { class: 'detalle' }, h('b', { class: 'rojo' }, plural(pasados, 'grupo pasado', 'grupos pasados'))) : null)
-      : h('section', { class: 't t-pad' }, h('h2', {}, 'Crea tu presupuesto'), h('p', { class: 'sec' }, 'Toca un grupo para fijar un importe, o empieza con la media de tus últimos meses.'),
-        h('button', { type: 'button', class: 'boton sec-boton', onclick: sugerir }, 'Usar mis medias')),
+      : h('section', { class: 't t-pad' }, h('h2', {}, 'Crea tu presupuesto'), h('p', { class: 'sec' }, 'Te pregunto lo justo y lo relleno con tus medias.'),
+        h('a', { class: 'boton sec-boton', href: '#/asistente/presupuesto', id: 'abrir-asistente' }, 'Crea tu primer presupuesto')),
     h('section', { class: 't flujo', id: 'flujo' },
       flujo('Ingresos', t.ingresos, pg.ingreso, 'var(--c-verde-t)'),
       flujo('Gastos', t.gastos, pg.gasto, 'var(--azul)'),

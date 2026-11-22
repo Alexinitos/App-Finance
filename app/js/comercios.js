@@ -12,8 +12,21 @@ function persona(texto, marca) {
   return m ? m[1].trim() : '';
 }
 
-// Devuelve { clave, nombre, persona?, nota? }.
+// Devuelve { clave, nombre, persona?, nota? } (congelado: se comparte entre llamadas).
+// Se recuerda por texto: categorizar, el modelo y la medición normalizan los mismos miles de movimientos.
+const recordados = new Map();
 export function normalizarComercio(descripcion, concepto = '') {
+  const k = String(descripcion ?? '') + '\u0001' + String(concepto ?? '');
+  let r = recordados.get(k);
+  if (!r) {
+    if (recordados.size > 20000) recordados.clear();
+    r = Object.freeze(calcular(descripcion, concepto));
+    recordados.set(k, r);
+  }
+  return r;
+}
+
+function calcular(descripcion, concepto = '') {
   const original = String(descripcion ?? '').trim();
   const D = original.toUpperCase();
   const CON = String(concepto ?? '').toUpperCase();

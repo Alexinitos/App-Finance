@@ -36,6 +36,11 @@ export async function pintar(raiz) {
         h('a', { class: 'boton', href: '#/importar', onclick: marcar }, 'Importar mi extracto'),
         h('button', { type: 'button', class: 'boton sec-boton', onclick: async (e) => { e.target.disabled = true; await cargarEjemplo(); await marcar(); location.hash = '#/inicio'; } }, 'Probar con datos de ejemplo'),
         h('a', { class: 'enlace', href: '#/ajustes/copia', onclick: marcar }, 'Restaurar una copia'))),
+    // B-136: crear el presupuesto con el asistente (o dejarlo para después).
+    (await db.obtener('ajustes', 'asistenteAhoraNo'))?.valor ? null : paso('4', 'Tu presupuesto',
+      h('div', { class: 'botones columna' },
+        h('a', { class: 'boton sec-boton', href: '#/asistente/bienvenida', id: 'crear-presupuesto' }, 'Crea tu primer presupuesto'),
+        h('button', { type: 'button', class: 'enlace', onclick: async (e) => { await db.guardar('ajustes', { clave: 'asistenteAhoraNo', valor: true }); e.target.closest('.paso').remove(); } }, 'Ahora no'))),
     h('button', { type: 'button', class: 'enlace saltar', onclick: async () => { await marcar(); location.hash = '#/inicio'; } }, 'Saltar'),
     h('p', { class: 'pie' }, 'Versión ', h('span', { id: 'v' }, VERSION)),
   );

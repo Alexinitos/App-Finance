@@ -779,3 +779,20 @@ html.oscuro .op-otra{border-color:#3A3F48}
 @media (prefers-reduced-motion:reduce){.tiempo-toast{animation:none;opacity:0}}
 html.oscuro .dieta-fila{background:rgba(252,211,77,.10)}
 html.oscuro .dieta-fila .interruptor:not(:checked){background:#3A3F48}
+/* B-136: asistente «Crea tu primer presupuesto» */
+.asistente{display:flex;flex-direction:column;gap:14px}
+.cab-asistente{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.cab-asistente .enlace{font-weight:600}
+.cab-asistente .hueco{min-width:44px}
+.titulo-paso{margin:6px 0 0;font-size:26px;line-height:32px;font-weight:800;letter-spacing:-.3px}
+.asistente .grande-caja{height:60px;border-radius:16px;background:var(--tarjeta);box-shadow:var(--sombra-t);display:flex;align-items:center;gap:8px;padding:0 16px}
+.asistente .grande-caja input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:28px;font-weight:800;color:var(--texto);outline:none;font-variant-numeric:tabular-nums}
+.asistente .pista{margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.asistente .resumen-fila{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px}
+.asistente .fila2 .campo-euros{width:104px;flex:none}
+.asistente #sin-repartir{margin:0;font-weight:600}
+.asistente .fila2 .campo-euros input{height:100%}
+/* B-117: estado de cada banco en Importar */
+#estado-bancos .fila2{cursor:pointer}
+#estado-bancos .aviso-dias{color:var(--naranja-texto)}
+.accion-fila{color:var(--azul);font-size:15px;font-weight:700;min-height:44px;display:flex;align-items:center}
