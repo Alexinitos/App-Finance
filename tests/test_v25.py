@@ -167,3 +167,49 @@ def test_barrido_del_asistente(navegador, servidor, tema):
                 p.locator("#siguiente").click()
         assert not errores, errores
         ctx.close()
+
+
+def test_estado_de_cada_banco_en_importar(pagina):
+    """B-117: último movimiento y días sin importar por banco; la fila abre el selector de ese banco."""
+    from ficheros import ibercaja_excel
+    pagina.evaluate("""async () => {
+      const db = await import('/js/db.js');
+      await (await import('/js/clasificador.js')).sembrarCategorias();
+      const { hoyISO } = await import('/js/ui.js');
+      const { sumarDias } = await import('/js/calculos.js');
+      const hoy = hoyISO();
+      await db.guardar('movimientos',
+        { id: 'a', fecha: sumarDias(hoy, -10), importe: -500, banco: 'ibercaja', seq: 0, descripcion: 'X' },
+        { id: 'b', fecha: sumarDias(hoy, -1), importe: -700, banco: 'traderepublic', seq: 0, descripcion: 'Y' },
+        { id: 'c', fecha: hoy, importe: -900, banco: 'provisional', provisional: true, seq: 0, descripcion: 'Z' });
+      await db.guardar('lotes', { id: 'L1', creado: sumarDias(hoy, -9) + 'T10:00:00Z', banco: 'ibercaja', n: 1 });
+    }""")
+    ir_a(pagina, "importar")
+    filas = pagina.locator("#estado-bancos .fila2")
+    expect(filas).to_have_count(2)
+    expect(filas.nth(0)).to_contain_text("Ibercaja")
+    expect(filas.nth(0)).to_contain_text("hace 10 días")
+    expect(filas.nth(0).locator(".aviso-dias")).to_have_count(1)
+    expect(filas.nth(1)).to_contain_text("Trade Republic")
+    expect(filas.nth(1)).to_contain_text("Último movimiento: ayer")
+    expect(filas.nth(1).locator(".aviso-dias")).to_have_count(0)
+    expect(pagina.locator("#fichero-ibercaja")).to_have_attribute("accept", ".xlsx,.xlsm")
+    assert filas.nth(0).get_attribute("for") == "fichero-ibercaja"
+    pagina.set_input_files("#fichero-ibercaja", files=[{"name": "extracto.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": ibercaja_excel()}])
+    expect(pagina.locator(".n-nuevos")).to_be_visible()
+    assert not pagina.errores
+
+
+def test_estado_bancos_puro():
+    import json
+    import subprocess
+    from test_v23 import APPJS
+    guion = """
+    const b = await import(process.argv[1]);
+    console.log(JSON.stringify(b.estadoBancos([
+      { banco: 'ibercaja', fecha: '2026-11-01' }, { banco: 'ibercaja', fecha: '2026-11-12' },
+      { banco: 'provisional', provisional: true, fecha: '2026-11-21' }, { banco: 'otro', fecha: '2026-11-20' }],
+      [{ banco: 'ibercaja', creado: '2026-11-13T09:00:00Z' }], '2026-11-22')));
+    """
+    r = json.loads(subprocess.run(["node", "--input-type=module", "-e", guion, str(APPJS / "bancos.js")], capture_output=True, text=True, timeout=30).stdout)
+    assert r == [{"banco": "ibercaja", "nombre": "Ibercaja", "ultimo": "2026-11-12", "dias": 10, "importado": "2026-11-13"}]

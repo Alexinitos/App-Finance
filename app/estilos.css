@@ -792,3 +792,7 @@ html.oscuro .dieta-fila .interruptor:not(:checked){background:#3A3F48}
 .asistente .fila2 .campo-euros{width:104px;flex:none}
 .asistente #sin-repartir{margin:0;font-weight:600}
 .asistente .fila2 .campo-euros input{height:100%}
+/* B-117: estado de cada banco en Importar */
+#estado-bancos .fila2{cursor:pointer}
+#estado-bancos .aviso-dias{color:var(--naranja-texto)}
+.accion-fila{color:var(--azul);font-size:15px;font-weight:700;min-height:44px;display:flex;align-items:center}

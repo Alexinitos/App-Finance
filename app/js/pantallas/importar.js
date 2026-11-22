@@ -1,9 +1,10 @@
 // B-007: elegir fichero, vista previa, confirmar y deshacer lotes.
 import * as db from '../db.js';
 import { leerFichero, clasificar, recalcularSaldos, NOMBRES_BANCO } from '../importar.js';
+import { estadoBancos, FICHERO_BANCO } from '../bancos.js';
 import { casar } from '../apuntes.js';
 import { categorizarNuevos, cargarBiblioteca, categorias } from '../clasificador.js';
-import { h, plural, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias, avisar, euros } from '../ui.js';
+import { h, plural, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias, avisar, euros, etq } from '../ui.js';
 
 export async function pintar(raiz) {
   const zona = h('div', { class: 'zona' });
@@ -29,9 +30,20 @@ export async function pintar(raiz) {
   raiz.addEventListener('dragover', (e) => e.preventDefault());
   raiz.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer?.files?.length) empezar(e.dataTransfer.files); });
 
+  // B-117: un selector por banco, con el tipo de fichero que exporta ese banco.
+  const porBanco = Object.entries(FICHERO_BANCO).map(([banco, accept]) => h('input', { type: 'file', accept, multiple: true, class: 'oculto', id: 'fichero-' + banco,
+    'aria-label': `Extracto de ${NOMBRES_BANCO[banco]}`, onchange: (e) => empezar(e.target.files) }));
+  const hace = (d) => (d === 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`);
+
   async function inicio() {
     const lotes = (await db.todos('lotes')).sort((a, b) => (b.creado > a.creado ? 1 : -1));
+    const hoy = hoyISO();
+    const bancos = estadoBancos(await db.todos('movimientos'), lotes, hoy);
     poner(zona,
+      bancos.length ? [etq('Tus bancos'), h('section', { class: 't', id: 'estado-bancos' }, bancos.map((b) => h('label', { class: 'fila2', for: 'fichero-' + b.banco, 'data-banco': b.banco },
+        h('span', { class: 'txt' }, h('span', { class: 'nom' }, b.nombre),
+          h('span', { class: 'sub' + (b.dias > 7 ? ' aviso-dias' : '') }, b.dias <= 1 ? `Último movimiento: ${hace(b.dias)}` : `Último movimiento: ${nombreDia(b.ultimo, hoy)} · ${hace(b.dias)}`)),
+        h('span', { class: 'accion-fila' }, 'Importar'))))] : null,
       h('label', { for: 'fichero', class: 'boton' }, 'Elegir extractos'),
       h('p', { class: 'pie' }, 'Extracto de Ibercaja (.xlsx), exportación de Trade Republic (.csv) o tu Excel con la hoja Base de Mapeo'),
       lotes.length ? h('div', { class: 'dia' }, 'Importaciones') : null,
@@ -114,6 +126,6 @@ export async function pintar(raiz) {
       h('button', { type: 'button', class: 'enlace', onclick: () => seguir(inicio) }, cola.length ? 'Saltar este fichero' : 'Cancelar'));
   }
 
-  poner(raiz, h('h1', {}, 'Importar'), entrada, zona);
+  poner(raiz, h('h1', {}, 'Importar'), entrada, ...porBanco, zona);
   inicio();
 }
