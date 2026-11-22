@@ -172,8 +172,11 @@ consulta?.addEventListener?.('change', () => aplicarTema());
 let toastActual = null;
 export function avisar(texto, { accion, alPulsar, duracion = 4500 } = {}) {
   toastActual?.cerrar();
+  // Motion 3: con Deshacer, una línea que se vacía muestra el tiempo que queda.
+  const linea = accion && duracion < 60000 ? h('i', { class: 'tiempo-toast', 'aria-hidden': 'true' }) : null;
+  if (linea) linea.style.animationDuration = duracion + 'ms';
   const nodo = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, h('span', {}, texto),
-    accion ? h('button', { type: 'button', onclick: async () => { cerrar(); await alPulsar?.(); } }, accion) : null);
+    accion ? h('button', { type: 'button', onclick: async () => { cerrar(); await alPulsar?.(); } }, accion) : null, linea);
   document.body.append(nodo);
   requestAnimationFrame(() => nodo.classList.add('visible'));
   const t = setTimeout(cerrar, duracion);

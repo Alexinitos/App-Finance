@@ -773,3 +773,7 @@ html.oscuro .op-otra{border-color:#3A3F48}
 .boton-pastilla.centrado{justify-content:center;gap:8px;width:100%;height:50px;border-radius:16px}
 .boton-pastilla svg{width:18px;height:18px;stroke-width:2.4}
 .tarjeta,.lista{box-shadow:var(--sombra-t)}
+.toast{overflow:hidden}
+.tiempo-toast{position:absolute;left:0;bottom:0;height:3px;width:100%;background:currentColor;opacity:.35;transform-origin:left;animation:vaciar linear forwards}
+@keyframes vaciar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.tiempo-toast{animation:none;opacity:0}}

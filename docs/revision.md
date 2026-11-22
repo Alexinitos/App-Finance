@@ -106,3 +106,19 @@ Arreglos hechos en la revisión:
 - Rendimiento con 6.570 movimientos y CPU×4 (mediana de 3): arranque 324–333 ms (≤ 400) · Análisis 416–437 ms (≤ 500) · Aprendizaje 230–285 ms (≤ 500). En este contenedor hubo ejecuciones sueltas de hasta 554 ms por carga externa; repetidas, el mismo código vuelve a esas cifras.
 - Barrido de 18 pantallas con datos de ejemplo a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
 - Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.3.0`, con `medir.js` y `apuntes.js`).
+
+# Revisión v2.4.0 (22-11-2026) — más clara: categorías en dos niveles, ingresos y ahorro en Presupuesto, dietas y estilo pulido
+
+- Pruebas: 118 en verde (+2 locales con datos reales) y la de rendimiento (`-m lento`) dentro del presupuesto.
+  Nuevas en `test_v24.py`: migración a grupos (idempotente, sin pisar nombres del usuario, suma de presupuestos), dietas y su reembolso,
+  cuenta de origen y regla solo para una tarjeta, mes de cuenta, equilibrio y «llama la atención», Revisar (dieta, «Esta tarjeta», crear subcategoría),
+  Categorías (editar y borrar con destino y Deshacer), enlace de Apple Pay y barrido de 11 pantallas a 320, 390 y 1.280 px en claro y oscuro.
+- Copia antigua: al abrir, `migrarGrupos()` pasa cada categoría a su grupo y suma los presupuestos por grupo; los registros anteriores se conservan.
+- Pantallas cambiadas: Inicio, Movimientos, Revisar, detalle de movimiento, Presupuesto, Análisis (Mes · Semana · Fijos), Ajustes y Categorías.
+  Fuera: Ideas y Preguntar a la IA (los datos siguen en la base y en las copias).
+- Motions de la biblioteca del usuario (`motion.js`); con «Reducir movimiento» no hay desplazamientos.
+
+Pendiente o a vigilar:
+- Apple Pay en iPhone: el atajo abre el enlace en Safari, que guarda sus datos aparte de la app instalada en la pantalla de inicio.
+  El pago provisional puede no verse en la app instalada; el real llega igual al importar. Hay que probarlo en un iPhone.
+- B-117: falta el estado por banco en Importar (Inicio ya avisa).
