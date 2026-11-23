@@ -88,7 +88,7 @@ export async function pintar(raiz) {
   // Pendientes: solo si hay algo que hacer.
   const pill = (href, color, d, texto, id) => h('a', { href, id }, chipCat({ fondo: `var(--c-${color}-f)`, tinta: `var(--c-${color}-t)` }, d, 'pp'), h('span', {}, texto));
   const pendientes = [
-    porRevisar ? pill('#/revisar', 'morado', ICONOS.ok, `${porRevisar} por revisar`, 'acceso-revisar') : null,
+    porRevisar ? pill('#/revisar', 'morado', ICONOS.ok, [numero('por-revisar', porRevisar, String), ' por revisar'], 'acceso-revisar') : null, // B-154: el contador rueda
     est.toca ? pill('#/importar', 'gris', ICONOS.bajar, est.dias ? `Importar · ${est.dias} d` : 'Importar', 'acceso-importar') : null,
     copia ? pill('#/ajustes/copia', 'verde', 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', 'Haz una copia', 'acceso-copia') : null,
   ].filter(Boolean);

@@ -124,3 +124,25 @@ def test_anillo_y_marcador(navegador, servidor):
     if p.locator(".sal-evol path").count():  # la línea solo existe con 2 o más meses calculados
         assert any("trazo" in k for k, _ in props)
     ctx.close()
+
+
+def test_pila_de_revisar_y_categoria_puesta(pagina):
+    """B-154 y B-156: la siguiente asoma detrás y sube; al elegir categoría, el icono se llena y aparece la etiqueta."""
+    from test_v08 import SEMBRAR
+    pagina.evaluate(SEMBRAR)
+    ir_a(pagina, "revisar")
+    detras = pagina.locator(".pila .movimiento.detras")
+    expect(detras).to_have_count(1)
+    siguiente = detras.inner_text().strip()
+    assert siguiente and siguiente != pagina.locator(".comercio").inner_text().strip()
+    expect(pagina.locator(".cat-puesta")).to_be_hidden()
+    pagina.get_by_role("button", name="Otra categoría").click()
+    pagina.get_by_role("dialog").get_by_role("button", name="Restaurantes").first.click()
+    expect(pagina.locator(".cat-puesta")).to_have_text("Restaurantes")
+    pagina.get_by_role("button", name="Saltar").click()
+    expect(pagina.locator(".comercio")).to_have_text(siguiente)  # la de detrás pasa delante
+    subida = pagina.evaluate("""() => document.getAnimations().some((a) => a.effect?.target?.matches?.('.pila .movimiento:not(.detras):not(.saliente)')
+      && String(a.effect.getKeyframes()[0].transform).includes('scale(0.93)'))""")
+    assert subida
+    expect(pagina.locator(".pila .saliente")).to_have_count(0, timeout=2000)  # la que se va desaparece
+    assert not pagina.errores

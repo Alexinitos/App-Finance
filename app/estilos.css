@@ -916,3 +916,10 @@ button.fila2{width:100%;text-align:left}
 .odo-tira{display:flex;flex-direction:column}
 .odo-tira b{display:block;height:1em;line-height:1em;font-weight:inherit}
 [data-resorte]{transform-box:fill-box;transform-origin:center}
+/* B-154: pila de Revisar (la siguiente asoma detrás) · B-156: categoría puesta */
+.pila.con-detras{padding-bottom:14px}
+.pila .movimiento.detras{position:absolute;left:0;right:0;top:0;bottom:14px;transform:translateY(12px) scale(.93);transform-origin:50% 100%;opacity:.75;z-index:0;pointer-events:none;overflow:hidden}
+.pila .movimiento.saliente{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none}
+.cat-puesta{display:inline-flex;align-self:flex-start;align-items:center;height:22px;padding:0 9px;border-radius:11px;font-size:12px;font-weight:800;margin-top:4px}
+.cat-puesta[hidden]{display:none}
+.comercio-detras{display:block;font-size:22px;line-height:28px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

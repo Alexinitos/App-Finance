@@ -76,7 +76,11 @@ export function cifra(el, clave, valor, formato) {
   // Cambió: rueda lo que cambia (el odómetro necesita el texto anterior ya colocado).
   delete el.dataset.hecho;
   odometro(el, formato(antes.valor));
-  requestAnimationFrame(() => odometro(el, formato(valor)));
+  requestAnimationFrame(() => {
+    odometro(el, formato(valor));
+    // Al acabar de rodar, vuelve a ser texto normal (se puede copiar y leer).
+    setTimeout(() => { el.classList.remove('odo'); delete el.dataset.hecho; el.textContent = formato(valor); }, 520 + 35 * formato(valor).length + 80);
+  });
 }
 
 // Un toque corta lo que esté en marcha (salvo lo que no termina, como la carga que respira).
