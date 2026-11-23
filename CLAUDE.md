@@ -14,7 +14,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 
 ## Arquitectura
 - `app/` es lo único publicado. `index.html` + `estilos.css` + módulos ES en `app/js/`; cada pantalla en `app/js/pantallas/` y se carga al entrar en ella.
-- Datos: `db.js` (IndexedDB, esquema 5 con `operaciones` y `precios`, caché de lecturas, lápidas, `actualizado` en cada registro). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
+- Datos: `db.js` (IndexedDB, esquema 5 con `operaciones` y `precios`, caché de lecturas, lápidas, `actualizado` en cada registro; `guardarSiNoCambia` para procesos en segundo plano). Copias cifradas en `copia.js` (AES-GCM + PBKDF2, con número de esquema).
 - Importación: `xlsx.js` + `zip.js` y `csv.js` (sin librerías) → perfiles de banco en `perfiles/` (Ibercaja .xlsx, Trade Republic .csv sin saldo: se calcula) → `saldos.js` → `importar.js`. Nombres de banco, fichero que exporta cada uno y estado por banco (B-117) en `bancos.js`.
 - Categorías en dos niveles (v2.4): grupos en `ajustes.grupos` (Ingresos, 6 de gasto, Ahorro e inversión, Fuera), cada categoría con `grupo` = id; el color lo da el grupo. Presupuesto por grupo en `presupuestos` con id `g:<grupo>` (`presupuestoGrupos` en `calculos.js`). `migrarGrupos()` en `clasificador.js` al arrancar (también con copias antiguas). Editor en `editorCategorias.js`.
 - Marcas del movimiento: `dieta` (B-125, no cuenta como gasto; el reembolso lleva `dietas: [ids]`), `mesCuenta` (B-128, `fechaCuenta()`), `provisional` (Apple Pay). Reglas con `cuenta` valen solo para esa cuenta (B-127).
@@ -26,7 +26,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - Cálculos puros: `perspectivas.js` (ritmo, equilibrio, frente a otros meses, «llama la atención»), `calculos.js`, `analisis.js`, `decidir.js` (gastar al día, fin de mes, avisos, colchón, ahorro real, mismo mes), `recurrentes.js`, `patrimonio.js`, `inversiones.js` (posiciones, TIR, evolución, proyección), `ia.js`.
 - Precios: `worker/index.js` (Worker de Cloudflare, solo `/api/precios`; fuente pública con caché) y `precios.js` en la app (como mucho 1 vez por hora; sin conexión, lo guardado).
 - Estilo: tokens en `estilos.css` (claro = opción A, oscuro = opción B; colores de categoría como variables `--c-<color>-f/t`); letra Plus Jakarta Sans incluida en `app/fuentes/` (OFL).
-- Motions: `motion.js` es la biblioteca del usuario copiada tal cual; las piezas comunes del estilo (segmentado, hojas, gráfica de ritmo) están en `ui.js`.
+- Motions: `motion.js` es la biblioteca del usuario copiada tal cual (no se edita); las piezas comunes del estilo (segmentado, hojas, gráfica de ritmo) están en `ui.js`. `vida.js` (v2.8) aplica las reglas: entradas solo la primera vez por sesión y si la pantalla fue rápida (`empezarRuta`/`entrada` desde `app.js`), marcas `data-cascada`, `data-trazo`, `data-anillo`, `data-marcador`, `data-crece`, `data-resorte`; cifras con `numero()`; `borrarFila()` con Deshacer; `hito()`; título que se encoge. Transiciones con dirección en `app.js` (`profundidad()`, `html[data-dir]`).
 - `sw.js`: caché por versión (`finanzas-vX.Y.Z`) con todos los ficheros; aviso de versión nueva en la app.
 
 ## Método
@@ -67,7 +67,7 @@ Aplicación web instalable (PWA) para seguir gastos, presupuesto y patrimonio im
 - Natixis: qué producto es y qué fichero permite descargar.
 - Comprobar el acierto real de la categorización (B-016) en Ajustes › Aprendizaje cuando estén revisados agosto a octubre.
 - Apple Pay (B-119): en iPhone el atajo abre el enlace en Safari, que guarda aparte de la app instalada; probarlo y, si no se ve en la app instalada, buscar otra vía.
-- Pruebas intermitentes: `test_recientes_en_el_selector` (2 de 6 ejecuciones completas en la v2.5) y `test_sin_zoom_y_campos_de_16px` (1 vez en la v2.6); pasan solas. Vigilarlas.
+- Prueba intermitente `test_sin_zoom_y_campos_de_16px` (1 vez en la v2.6); pasa sola. Vigilarla. (`test_recientes_en_el_selector` era una carrera real, corregida en B-163.)
 
 ## Especificación y diseño
 - Especificación: documento "App de presupuesto: especificación técnica y backlog".
