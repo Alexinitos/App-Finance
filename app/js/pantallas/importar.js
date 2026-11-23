@@ -3,6 +3,7 @@ import * as db from '../db.js';
 import { leerFichero, clasificar, recalcularSaldos, NOMBRES_BANCO } from '../importar.js';
 import { estadoBancos, FICHERO_BANCO } from '../bancos.js';
 import { casar } from '../apuntes.js';
+import { animar, dibujar, TIEMPOS } from '../motion.js';
 import { categorizarNuevos, cargarBiblioteca, categorias } from '../clasificador.js';
 import { h, plural, poner, icono, ICONOS, filaMovimiento, hoyISO, nombreDia, mapaCategorias, avisar, euros, etq } from '../ui.js';
 
@@ -12,10 +13,30 @@ export async function pintar(raiz) {
   let cola = [];
   let total = 0;
   let algoPorRevisar = false;
+  // B-160: una línea por fichero que se llena al importarlo y acaba en ✓ (o ✗ si se salta o no se reconoce).
+  const prog = h('div', { class: 'prog-ficheros', id: 'prog-ficheros', hidden: true });
+  const lineas = new Map();
+  const marcar = (fichero, estado) => {
+    const l = lineas.get(fichero);
+    if (!l || l.dataset.estado === estado) return;
+    l.dataset.estado = estado;
+    if (estado === 'hecho') {
+      animar(l.querySelector('.prog-barra span'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { d: TIEMPOS.lento, e: 'luz' });
+      dibujar(l.querySelector('.prog-ok path'), { w: 380 });
+    }
+  };
   const empezar = (ficheros) => {
     cola = [...ficheros].filter((f) => /\.(xlsx|xlsm|csv)$/i.test(f.name));
     total = cola.length;
     algoPorRevisar = false;
+    lineas.clear();
+    poner(prog, cola.map((f) => {
+      const l = h('div', { class: 'prog-linea', 'data-estado': 'pendiente' }, h('span', { class: 'nom' }, f.name), h('span', { class: 'prog-barra' }, h('span')),
+        h('span', { class: 'prog-ok', 'aria-hidden': 'true' }, icono('m5 12.5 4.5 4.5L19 7.5')));
+      lineas.set(f, l);
+      return l;
+    }));
+    prog.hidden = total < 2;
     if (cola.length) previsualizar(cola.shift());
   };
   const posicion = () => (total > 1 ? ` · ${total - cola.length} de ${total}` : '');
@@ -56,11 +77,13 @@ export async function pintar(raiz) {
   }
 
   async function previsualizar(fichero) {
+    marcar(fichero, 'actual');
     poner(zona, h('p', { class: 'vacio' }, 'Leyendo…'));
     let lectura;
     try {
       lectura = await leerFichero(fichero.name, await fichero.arrayBuffer());
     } catch (err) {
+      marcar(fichero, 'error');
       poner(zona, h('p', { class: 'aviso', role: 'alert' }, icono(ICONOS.aviso), total > 1 ? `${fichero.name}: ${err.message}` : err.message),
         cola.length ? h('button', { type: 'button', class: 'boton', onclick: () => seguir(inicio) }, 'Siguiente fichero')
           : h('label', { for: 'fichero', class: 'boton sec' }, 'Elegir otro fichero'));
@@ -93,6 +116,7 @@ export async function pintar(raiz) {
         await db.guardar('ajustes', { clave: 'ultimaImportacion', valor: hoyISO() });
         avisar(`${plural(nuevos.length, 'movimiento importado', 'movimientos importados')}`, { accion: 'Deshacer', duracion: 7000, alPulsar: async () => { await db.deshacerLote(idLote); if (lectura.sinSaldo) await recalcularSaldos(lectura.banco); location.hash = '#/importar'; } });
         algoPorRevisar ||= porRevisar > 0;
+        marcar(fichero, 'hecho');
         seguir(() => { location.hash = algoPorRevisar ? '#/revisar' : '#/movimientos'; });
       } }, nuevos.length ? `Importar ${plural(nuevos.length, 'movimiento')}` : 'Nada nuevo que importar');
     poner(zona,
@@ -105,7 +129,7 @@ export async function pintar(raiz) {
         h('div', {}, h('b', { class: 'n-revisar' }, porRevisar), h('span', {}, 'por revisar'))),
       confirmar,
       nuevos.length ? h('div', { class: 'lista' }, nuevos.slice(-8).reverse().map((m) => filaMovimiento(m, cats, { enlace: false }))) : null,
-      h('button', { type: 'button', class: 'enlace', onclick: () => seguir(fin) }, cola.length ? 'Saltar este fichero' : 'Cancelar'),
+      h('button', { type: 'button', class: 'enlace', onclick: () => { marcar(fichero, 'saltado'); seguir(fin); } }, cola.length ? 'Saltar este fichero' : 'Cancelar'),
     );
   }
 
@@ -113,6 +137,7 @@ export async function pintar(raiz) {
     const boton = h('button', { type: 'button', class: 'boton', onclick: async () => {
       boton.disabled = true;
       const r = await cargarBiblioteca(lectura.entradas);
+      marcar(fichero, 'hecho');
       if (cola.length) { avisar(`${r.reglas} comercios en tu biblioteca`); return seguir(inicio); }
       poner(zona, h('p', { class: 'ok' }, icono(ICONOS.ok), `${r.reglas} comercios en tu biblioteca`),
         h('p', { class: 'sec' }, plural(r.recategorizados, 'movimiento actualizado', 'movimientos actualizados')),
@@ -126,6 +151,6 @@ export async function pintar(raiz) {
       h('button', { type: 'button', class: 'enlace', onclick: () => seguir(inicio) }, cola.length ? 'Saltar este fichero' : 'Cancelar'));
   }
 
-  poner(raiz, h('h1', {}, 'Importar'), entrada, ...porBanco, zona);
+  poner(raiz, h('h1', {}, 'Importar'), entrada, ...porBanco, prog, zona);
   inicio();
 }

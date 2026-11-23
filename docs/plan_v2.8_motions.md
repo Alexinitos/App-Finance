@@ -51,3 +51,15 @@ Pieza común: `app/js/vida.js` con `primeraVez(ruta)` (Set en memoria por sesió
 - Borrar y Deshacer: la fila vuelve a su sitio y los datos son idénticos.
 - Rendimiento: arranque ≤ 400 ms y pantalla pesada ≤ 500 ms con CPU×4 (las animaciones empiezan después de pintar).
 - Barrido a 320, 390 y 1.280 px, claro y oscuro.
+
+## Estado (23-11-2026)
+
+Hechos B-150 a B-162, y B-163 (corrección encontrada por el camino). Lo que se ha hecho distinto del plan o lo ha concretado:
+- **B-150:** solo se mueve `#pantalla` (`view-transition-name`); la barra flotante se queda quieta. Profundidad: pestañas 0; Ajustes, Salud y el asistente 1; detalles (movimiento, categoría, comercios, reglas, rutina y secciones de Ajustes) 2.
+- **B-152:** por defecto, la cascada son los hijos directos de la pantalla (las tarjetas). En Movimientos y en Salud, la lista (`data-cascada`).
+- **B-153:** el último valor de cada cifra se guarda en `localStorage` (`cifra:<clave>`), una comodidad de este dispositivo. El odómetro vuelve a texto normal al acabar de rodar y lleva `aria-label` con la cifra.
+- **B-154:** la tarjeta de detrás es real (muestra el comercio siguiente) y va detrás en el orden del documento. La que se va con botón sale con `despedir`; deslizando ya salía.
+- **B-156:** en Revisar, el icono de la tarjeta se llena de la categoría elegida y aparece su etiqueta. El `flip` de Movimientos no hace falta: una fila no cambia de sitio al categorizarla.
+- **B-157:** reglas y cargos fijos, que antes no tenían Deshacer.
+- **B-158:** para todas las pantallas con título grande, sin tocarlas una a una (listener pasivo con rAF).
+- **B-161:** todo revisado (una vez al mes, en el ✓ de la pantalla), el primer presupuesto y el mes anterior cerrado dentro del presupuesto (al abrir Presupuesto).

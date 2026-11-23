@@ -165,3 +165,24 @@ Pendiente o a vigilar:
 - Rendimiento con CPU×4: arranque 146–292 ms · Análisis 164–258 ms · Aprendizaje 380–462 ms · Salud 165–260 ms. El arranque sube respecto a la v2.6 (123–144 ms), pero con el cálculo de la píldora retrasado 3 s da lo mismo: es la variación del contenedor de hoy, no la versión.
 - Barrido de 20 pantallas con datos de ejemplo (nuevas: Salud y Salud desde Análisis) a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
 - Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.7.0`, con `salud.js`, `saludDatos.js` y la pantalla).
+
+# Revisión v2.8.0 (23-11-2026) — más viva
+- Hechos B-150 a B-162 (motions) y B-163 (corrección). Detalle en `docs/plan_v2.8_motions.md` § Estado.
+- 157 pruebas automáticas en verde (+16 en `test_v28.py`) y la de rendimiento. Cubren:
+  - con «Reducir movimiento», solo fundidos;
+  - al volver a una pantalla en la misma sesión, quieta;
+  - una pantalla lenta (CPU×40) no se anima;
+  - un toque corta lo que se está moviendo;
+  - la dirección de la transición y las barras que crecen desde 0;
+  - la cifra cuenta y después hace de odómetro solo si cambia;
+  - la pila de Revisar, también con 3 tarjetas seguidas;
+  - borrar una regla y Deshacer (los datos vuelven idénticos);
+  - el título que se encoge, el progreso por fichero, el hito una sola vez y la carga que respira.
+- Hallazgo corregido (B-163): la recategorización en segundo plano (al arrancar o tras una regla) guardaba la copia leída antes y podía deshacer una confirmación hecha entre medias. Ahora comprueba y guarda en la misma transacción. Era la causa de `test_recientes_en_el_selector`, la prueba intermitente desde la v2.5; tras el arreglo pasa en todas las ejecuciones.
+- Hallazgo corregido: el odómetro dejaba en el DOM las columnas de dígitos (el texto copiable y las pruebas veían «0123456789…»). Ahora vuelve a texto normal al acabar y lleva `aria-label`.
+- Hallazgo corregido: la tarjeta de detrás de Revisar iba antes en el documento, y deslizar o leer con lector de pantalla tomaba la de detrás.
+- Hallazgo corregido: la carga que respira buscaba las cifras en el borrador de la pantalla, que ya estaba vacío.
+- Rendimiento con CPU×4: arranque 158–234 ms · Análisis 191–255 ms · Aprendizaje 257–292 ms · Salud 157–197 ms (las animaciones empiezan después de pintar).
+- Barrido de 20 pantallas a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.8.0`, con `vida.js`).
+- Vídeo de Inicio, Revisar y Salud (18 s, datos de ejemplo) enviado en la conversación; no se sube al repositorio.

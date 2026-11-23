@@ -262,10 +262,24 @@ html.oscuro .toast{background:#2A2F37}
 .filtro-cat{display:flex;align-items:center;gap:8px}
 .filtro-cat .chip{display:flex;align-items:center;gap:6px}
 
-/* Transiciones entre pantallas */
-@media (prefers-reduced-motion:no-preference){
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
-}
+/* Transiciones entre pantallas (B-150): solo se mueve la pantalla; la barra se queda. */
+#pantalla{view-transition-name:pantalla}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+@keyframes vt-entra-dcha{from{transform:translateX(100%)}}
+@keyframes vt-sale-izq{to{transform:translateX(-30%);opacity:.55}}
+@keyframes vt-entra-izq{from{transform:translateX(-30%);opacity:.55}}
+@keyframes vt-sale-dcha{to{transform:translateX(100%)}}
+@keyframes vt-fundir-in{from{opacity:0}}
+@keyframes vt-fundir-out{to{opacity:0}}
+::view-transition-group(pantalla){animation-duration:.26s}
+html[data-dir=ida]::view-transition-new(pantalla){animation:vt-entra-dcha .26s var(--curva-llegar,ease-out) both}
+html[data-dir=ida]::view-transition-old(pantalla){animation:vt-sale-izq .26s var(--curva-llegar,ease-out) both}
+html[data-dir=vuelta]::view-transition-old(pantalla){animation:vt-sale-dcha .26s cubic-bezier(.4,0,1,1) both;z-index:1}
+html[data-dir=vuelta]::view-transition-new(pantalla){animation:vt-entra-izq .26s var(--curva-llegar,ease-out) both}
+html[data-dir=pestaña]::view-transition-new(pantalla){animation:vt-fundir-in .18s ease both}
+html[data-dir=pestaña]::view-transition-old(pantalla){animation:vt-fundir-out .18s ease both}
+html[data-dir=reducir]::view-transition-new(pantalla){animation:vt-fundir-in .12s ease both}
+html[data-dir=reducir]::view-transition-old(pantalla){animation:vt-fundir-out .12s ease both}
 /* v0.8 */
 .menu .fila{padding:8px 16px;min-height:52px}
 .menu .fila > svg:last-child{color:var(--ter);width:18px;height:18px}
@@ -890,3 +904,50 @@ html.oscuro .dieta-fila .interruptor:not(:checked){background:#3A3F48}
 .pildora-salud[hidden],.tarjeta-salud[hidden]{display:none}
 @media (max-width:359px){.pildora-salud .rot-salud{display:none}.pildora-salud{padding:0 10px}}
 button.fila2{width:100%;text-align:left}
+
+/* B-151: toque que responde (baja un 4 % y vuelve con resorte). Fuera lo que se arrastra. */
+@media (prefers-reduced-motion:no-preference){
+  :is(button,.fila2,.t a,a.t,.baldosa,.boton,.pildora-salud):not(.deslizable):not([data-arrastre]):not(.interruptor){transition:transform .26s var(--curva-resorte,ease-out)}
+  :is(button,.fila2,.t a,a.t,.baldosa,.boton,.pildora-salud):not(.deslizable):not([data-arrastre]):not(.interruptor):active{transform:scale(.96);transition:transform .14s ease-out}
+}
+/* B-153: odómetro (motion.js): cada dígito es una tira que rueda dentro de una ventana de 1 em */
+.odo{display:inline-flex;align-items:flex-start}
+.odo-col{display:inline-block;height:1em;line-height:1em;overflow:hidden}
+.odo-tira{display:flex;flex-direction:column}
+.odo-tira b{display:block;height:1em;line-height:1em;font-weight:inherit}
+[data-resorte]{transform-box:fill-box;transform-origin:center}
+/* B-154: pila de Revisar (la siguiente asoma detrás) · B-156: categoría puesta */
+.pila.con-detras{padding-bottom:14px}
+.pila .movimiento.detras{position:absolute;left:0;right:0;top:0;bottom:14px;transform:translateY(12px) scale(.93);transform-origin:50% 100%;opacity:.75;z-index:0;pointer-events:none;overflow:hidden}
+.pila .movimiento.saliente{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none}
+.cat-puesta{display:inline-flex;align-self:flex-start;align-items:center;height:22px;padding:0 9px;border-radius:11px;font-size:12px;font-weight:800;margin-top:4px}
+.cat-puesta[hidden]{display:none}
+.comercio-detras{display:block;font-size:22px;line-height:28px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* B-158: título que se encoge (barra de cristal arriba al bajar) */
+.titulo-compacto{position:fixed;left:0;right:0;top:0;z-index:40;height:calc(env(safe-area-inset-top) + 44px);padding:env(safe-area-inset-top) 16px 0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:var(--texto);background:var(--cristal);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-bottom:1px solid var(--cristal-borde);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .18s,transform .18s}
+.titulo-compacto.visible{opacity:1;transform:none}
+@media (prefers-reduced-transparency:reduce){.titulo-compacto{background:var(--tarjeta);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (min-width:1024px){.titulo-compacto{left:220px}}
+/* B-160: progreso por fichero al importar varios */
+.prog-ficheros{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:18px;background:var(--tarjeta);box-shadow:var(--sombra-t)}
+.prog-ficheros[hidden]{display:none}
+.prog-linea{display:grid;grid-template-columns:1fr 64px 22px;align-items:center;gap:10px;min-height:28px;font-size:14px}
+.prog-linea .nom{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog-linea[data-estado=actual] .nom{font-weight:700}
+.prog-linea[data-estado=error] .nom,.prog-linea[data-estado=saltado] .nom{color:var(--ter);text-decoration:line-through}
+.prog-barra{height:6px;border-radius:3px;background:var(--pista);overflow:hidden;display:flex}
+.prog-barra span{flex:1;background:var(--verde);transform:scaleX(0);transform-origin:left center}
+.prog-linea[data-estado=hecho] .prog-barra span{transform:none}
+.prog-ok{display:flex;color:var(--verde);opacity:0}
+.prog-ok svg{width:20px;height:20px;stroke-width:2.6}
+.prog-linea[data-estado=hecho] .prog-ok{opacity:1}
+/* B-161: hito conseguido */
+.hito{position:fixed;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 32px);top:34%;z-index:60;display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 26px;border-radius:24px;background:var(--tarjeta);box-shadow:var(--sombra);pointer-events:none;font-size:16px}
+.hito-circulo,.grande-ok{position:relative}
+.hito-circulo{width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;background:var(--verde-suave);color:var(--verde)}
+.hito-circulo svg{width:36px;height:36px;stroke-width:2.6}
+.hito-halo{position:absolute;inset:0;border-radius:50%;border:3px solid var(--verde);pointer-events:none}
+/* B-162: carga que respira (mientras llegan los precios) */
+@keyframes respira{0%,100%{opacity:1}50%{opacity:.45}}
+.respira{animation:respira 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.respira{animation:none;opacity:.6}}

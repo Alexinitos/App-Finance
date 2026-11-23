@@ -5,7 +5,7 @@ import { salud, ajustesSalud, guardarAjustesSalud, TIPOS_DEUDA } from '../saludD
 import { puntuar, nivelDe } from '../salud.js';
 import { mensual } from '../perspectivas.js';
 import { h, poner, icono, eurosRedondo, anillo, abrirHoja, segmentado, avisar, refrescar, chipCat, MESES_LARGOS, hoyISO } from '../ui.js';
-import { contar } from '../motion.js';
+import { numero } from '../vida.js';
 
 const COLOR = { bien: 'var(--verde)', atencion: 'var(--c-ocre-t)', mal: 'var(--rojo)' };
 const NOMBRE_NIVEL = { bien: 'Bien', atencion: 'Atención', mal: 'Mal' };
@@ -47,9 +47,9 @@ export async function pintar(raiz, [origen = 'inicio'] = []) {
   const previo = serie.length >= 2 ? serie[serie.length - 2] : null;
   const dif = previo == null ? null : r.total - previo;
   const nivel = r.nivel;
-  const cifra = h('span', { class: 'sal-cifra num', id: 'salud-total' }, String(r.total));
+  const cifra = h('span', { class: 'sal-cifra num', id: 'salud-total' }, numero('salud', r.total, (n) => String(Math.round(n))));
 
-  const barra = h('div', { class: 'sal-escala', role: 'img', 'aria-label': `${r.total} de 100` }, h('span', { class: 'sal-marca' }));
+  const barra = h('div', { class: 'sal-escala', role: 'img', 'aria-label': `${r.total} de 100` }, h('span', { class: 'sal-marca', 'data-marcador': '' }));
   barra.firstChild.style.left = `calc(${r.total}% - 7px)`;
 
   const alerta = r.resiliencia.baja ? h('section', { class: 'sal-alerta', id: 'resiliencia', role: 'status' },
@@ -87,10 +87,9 @@ export async function pintar(raiz, [origen = 'inicio'] = []) {
         h('span', { class: 'sal-evol' }, linea(serie), dif == null ? null : h('span', { class: 'sec num' }, dif === 0 ? 'igual que hace un mes' : `${dif > 0 ? '▲' : '▼'} ${Math.abs(dif)} en un mes`))),
       barra),
     alerta,
-    h('section', { class: 't sal-lista', id: 'salud-componentes' }, filas),
+    h('section', { class: 't sal-lista', id: 'salud-componentes', 'data-cascada': '' }, filas),
     h('section', { class: 't sal-qps-caja', id: 'que-pasaria' }, cabPal, lista),
     h('p', { class: 'sal-calculado' }, `Calculado con ${r.usados} de ${r.de}`));
-  requestAnimationFrame(() => contar(cifra, 0, r.total, { formato: (n) => String(Math.round(n)) }));
 
   function valorDe(c) {
     const v = c.valor;
@@ -225,7 +224,7 @@ function linea(serie) {
   let d = '';
   serie.forEach((v, i) => { d += `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`; });
   const p = document.createElementNS(NS, 'path');
-  p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'var(--azul)'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+  p.setAttribute('d', d); p.setAttribute('data-trazo', ''); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'var(--azul)'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
   const c = document.createElementNS(NS, 'circle');
   c.setAttribute('cx', x(serie.length - 1)); c.setAttribute('cy', y(serie[serie.length - 1])); c.setAttribute('r', '3'); c.setAttribute('fill', 'var(--azul)');
   svg.append(p, c);

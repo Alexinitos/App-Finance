@@ -8,7 +8,7 @@ import { hayEjemplo, borrarEjemplo } from '../ejemplo.js';
 import { gastarAlDia } from '../decidir.js';
 import { estado as estadoRecurrentes } from './recurrentes.js';
 import { acumuladoMes, equilibrio, semanaDe } from '../perspectivas.js';
-import { contar, dibujar } from '../motion.js';
+import { numero } from '../vida.js';
 import { h, poner, refrescar, icono, ICONOS, eurosRedondo, hoyISO, MESES_LARGOS, setOcultos, importesOcultos, chipCat, graficaRitmo, plural } from '../ui.js';
 import { VERSION } from '../version.js';
 
@@ -47,8 +47,9 @@ export async function pintar(raiz) {
         : `de ${eurosRedondo(totalPres)} del mes`)
       : h('a', { class: 'enlace', href: '#/asistente/presupuesto' }, 'Crea tu presupuesto'));
   if (totalPres && disponible < 0) cifra.classList.add('rojo');
-  const pintarCifra = (n) => { poner(cifra, eurosRedondo(n).replace(/\s?€$/, ''), h('small', {}, ' €')); };
-  pintarCifra(valor);
+  // B-153: cuenta desde 0 la primera vez del día; después, si cambió, ruedan los dígitos que cambian.
+  const enEuros = (n) => eurosRedondo(Math.round(n) * 100).replace(/\s?€$/, '');
+  poner(cifra, numero(totalPres ? 'te-quedan' : 'gastado', Math.round(valor / 100), enEuros), h('small', {}, ' €'));
 
   // Ritmo del mes y equilibrio.
   const dias = diasDelMes(mes);
@@ -66,6 +67,7 @@ export async function pintar(raiz) {
       relleno.style.width = w + '%';
       relleno.style[eq.diferencia > 0 ? 'left' : 'right'] = '50%';
       relleno.style.background = eq.diferencia > 0 ? 'var(--rojo)' : 'var(--verde)';
+      relleno.dataset.crece = eq.diferencia > 0 ? 'left' : 'right'; // B-159: crece desde el centro
       barraEq = h('div', { class: 'eq', role: 'img', 'aria-label': `Equilibrio: ${desvio.textContent}` }, relleno, h('i'));
     }
     ritmo = h('a', { class: 't t-pad ritmo', href: '#/analisis' }, h('div', { class: 'cab' }, h('b', {}, 'Ritmo del mes'), desvio), graficaRitmo(serie, totalPres, dias), barraEq);
@@ -86,7 +88,7 @@ export async function pintar(raiz) {
   // Pendientes: solo si hay algo que hacer.
   const pill = (href, color, d, texto, id) => h('a', { href, id }, chipCat({ fondo: `var(--c-${color}-f)`, tinta: `var(--c-${color}-t)` }, d, 'pp'), h('span', {}, texto));
   const pendientes = [
-    porRevisar ? pill('#/revisar', 'morado', ICONOS.ok, `${porRevisar} por revisar`, 'acceso-revisar') : null,
+    porRevisar ? pill('#/revisar', 'morado', ICONOS.ok, [numero('por-revisar', porRevisar, String), ' por revisar'], 'acceso-revisar') : null, // B-154: el contador rueda
     est.toca ? pill('#/importar', 'gris', ICONOS.bajar, est.dias ? `Importar · ${est.dias} d` : 'Importar', 'acceso-importar') : null,
     copia ? pill('#/ajustes/copia', 'verde', 'M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3Z', 'Haz una copia', 'acceso-copia') : null,
   ].filter(Boolean);
@@ -114,12 +116,6 @@ export async function pintar(raiz) {
     pendientes.length ? h('div', { class: 'pend' }, pendientes) : null,
     h('p', { class: 'pie' }, 'Versión ', h('span', { id: 'v' }, VERSION)),
   );
-  // Motions 4 y 10: la cifra cuenta hasta su valor y la línea del mes se traza hasta hoy (solo la primera vez en la sesión).
-  if (!sessionStorage.getItem('inicioAnimado')) {
-    try { sessionStorage.setItem('inicioAnimado', '1'); } catch { /* sin almacenamiento de sesión */ }
-    requestAnimationFrame(() => {
-      if (!importesOcultos()) contar(cifra.firstChild || cifra, 0, valor / 100, { formato: (n) => eurosRedondo(Math.round(n) * 100).replace(/\s?€$/, '') });
-      dibujar(raiz.querySelector('.ritmo .trazo'));
-    });
-  }
+  // Motion 10: la línea del mes se dibuja (vida.js, solo en la entrada).
+  raiz.querySelector('.ritmo .trazo')?.setAttribute('data-trazo', '');
 }

@@ -8,6 +8,7 @@ import { estado as estadoRecurrentes } from './recurrentes.js';
 import { propuesta, fijosDetectados, repartoConMedias, cuentas, construir, fijosPorGrupo } from '../asistente.js';
 import { h, poner, icono, info, eurosRedondo, leerEuros, hoyISO, avisar, chipCat, barraFina, segmentado, abrirHoja, plural, refrescar } from '../ui.js';
 import { contar, enFila } from '../motion.js';
+import { hito } from '../vida.js';
 
 const PASOS = 5;
 const PERIODOS = { semanal: 'semanal', mensual: 'al mes', bimestral: 'cada 2 meses', trimestral: 'cada 3 meses', anual: 'al año' };
@@ -207,6 +208,7 @@ export async function pintar(raiz, [origen = 'presupuesto'] = []) {
       if (location.hash === '#/presupuesto') refrescar(); else location.hash = '#/presupuesto';
     } });
     location.hash = '#/presupuesto';
+    if (!anteriores.length) hito('primer-presupuesto', 'Presupuesto creado'); // B-161
   }
 
   poner(raiz, caja);

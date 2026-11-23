@@ -125,7 +125,7 @@ export function anillo({ tam = 124, grosor = 12, fraccion = 0, color = 'var(--az
   };
   s.append(circulo(pista));
   const f = Math.max(0, Math.min(1, fraccion));
-  if (f > 0) s.append(circulo(color, (c * f).toFixed(1)));
+  if (f > 0) { const arco = circulo(color, (c * f).toFixed(1)); arco.dataset.anillo = (c * f).toFixed(1); s.append(arco); } // B-159
   const caja = h('div', { class: 'anillo ' + clase }, s, contenido ? h('div', { class: 'centro' }, contenido) : null);
   caja.style.width = tam + 'px';
   caja.style.height = tam + 'px';
@@ -354,7 +354,7 @@ export function graficaRitmo(serie, totalPres, dias) {
     const area = svgEl('path', { d: `M${x(0)},${base} L${pts.replace(/ /g, ' L')} L${x(serie.length - 1).toFixed(1)},${base} Z`, fill: 'var(--azul)', 'fill-opacity': 0.12, stroke: 'none' });
     const linea = svgEl('polyline', { points: pts, fill: 'none', stroke: 'var(--azul)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', class: 'trazo' });
     const ult = serie.length - 1;
-    const punto = svgEl('circle', { cx: x(ult).toFixed(1), cy: y(serie[ult]).toFixed(1), r: 4.5, fill: 'var(--tarjeta)', stroke: 'var(--azul)', 'stroke-width': 2.5 });
+    const punto = svgEl('circle', { cx: x(ult).toFixed(1), cy: y(serie[ult]).toFixed(1), r: 4.5, fill: 'var(--tarjeta)', stroke: 'var(--azul)', 'stroke-width': 2.5, 'data-resorte': '' });
     s.append(area, linea, punto);
   }
   const txt = (tx, xx, anchor, bold) => { const t = svgEl('text', { x: xx, y: H - 2, 'text-anchor': anchor, class: 'eje' + (bold ? ' fuerte' : '') }); t.textContent = tx; return t; };

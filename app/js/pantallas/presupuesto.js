@@ -7,6 +7,7 @@ import { totales, rangoMes, mesRelativo, presupuestoGrupos, porGrupo, dietasPend
 import { estado as estadoRecurrentes } from './recurrentes.js';
 import { mensual } from '../perspectivas.js';
 import { tonosDe } from '../categorias.js';
+import { numero, hito } from '../vida.js';
 import { h, refrescar, poner, icono, euros, eurosRedondo, avisar, hoyISO, MESES_LARGOS, leerEuros, chipCat, barraFina, etq, abrirHoja, plural } from '../ui.js';
 
 const MESES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
@@ -121,6 +122,14 @@ export async function pintar(raiz, [mesParam] = []) {
   const fijos = rec.aprobados.filter((r) => r.importe < 0).reduce((s, r) => s - mensual(r), 0);
   const flujo = (nombre, valor, de, color) => h('div', {}, h('span', {}, nombre), h('b', {}, eurosRedondo(valor)), h('small', { class: 'num' }, de ? `de ${eurosRedondo(de).replace(' €', '')}` : ' '), barraFina(de ? valor / de : 0, color));
 
+  // B-161: al ver el mes actual, si el anterior cerró dentro del presupuesto (y tenía datos), hito una vez.
+  if (mes === hoy.slice(0, 7) && pg.gasto) {
+    const ant = mesRelativo(mes, -1);
+    if (movs.some((x) => x.fecha.startsWith(ant))) {
+      const tAnt = totales(movs, tipos, ...rangoMes(ant));
+      if (tAnt.gastos <= presupuestoGrupos(base, movs, cats, ant, arrastre, gs).gasto) setTimeout(() => hito('mes-dentro:' + ant, `${MESES_LARGOS[Number(ant.slice(5)) - 1]}, dentro del presupuesto`), 400);
+    }
+  }
   poner(raiz,
     h('div', { class: 'cab-grande' }, h('h1', {}, 'Presupuesto'),
       h('div', { class: 'acciones flechas-mes' },
@@ -129,7 +138,7 @@ export async function pintar(raiz, [mesParam] = []) {
     pg.gasto
       ? h('section', { class: 'destacado medio' },
         h('span', { class: 'rotulo' }, `${porGastar >= 0 ? 'Por gastar' : 'Te has pasado'} en ${MESES_LARGOS[m - 1].toLowerCase()}${a !== Number(hoy.slice(0, 4)) ? ' ' + a : ''}`),
-        h('span', { class: 'cifra num' + (porGastar < 0 ? ' rojo' : ''), id: 'por-gastar' }, eurosRedondo(Math.abs(porGastar)).replace(/\s?€$/, ''), h('small', {}, ' €')),
+        h('span', { class: 'cifra num' + (porGastar < 0 ? ' rojo' : ''), id: 'por-gastar' }, numero('por-gastar:' + mes, Math.round(Math.abs(porGastar) / 100), (n) => eurosRedondo(Math.round(n) * 100).replace(/\s?€$/, '')), h('small', {}, ' €')),
         pasados ? h('span', { class: 'detalle' }, h('b', { class: 'rojo' }, plural(pasados, 'grupo pasado', 'grupos pasados'))) : null)
       : h('section', { class: 't t-pad' }, h('h2', {}, 'Crea tu presupuesto'), h('p', { class: 'sec' }, 'Te pregunto lo justo y lo relleno con tus medias.'),
         h('a', { class: 'boton sec-boton', href: '#/asistente/presupuesto', id: 'abrir-asistente' }, 'Crea tu primer presupuesto')),

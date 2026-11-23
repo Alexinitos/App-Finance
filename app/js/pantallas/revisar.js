@@ -5,6 +5,8 @@ import { sugerirDevolucion } from '../compartidos.js';
 import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, elegirCategoria, leerEuros, segmentado } from '../ui.js';
 import { NOMBRES_BANCO } from '../bancos.js';
 import { crearSubcategoria } from '../editorCategorias.js';
+import { animar, despedir, TIEMPOS } from '../motion.js';
+import { hito } from '../vida.js';
 
 const MOTIVO = {
   regla: 'Tienes una regla para este comercio', concepto: 'Por el tipo de movimiento del banco', traspaso: 'Transferencia entre tus cuentas',
@@ -138,9 +140,16 @@ export async function pintar(raiz, [idUnico] = []) {
 
   function siguiente() {
     if (teclas) document.removeEventListener('keydown', teclas);
+    // B-154: la tarjeta que se va (si no se ha ido ya deslizando) sale; la de detrás sube con resorte.
+    const vieja = zona.querySelector('.pila .movimiento:not(.detras)');
+    const salir = vieja && !vieja.style.transform ? vieja.cloneNode(true) : null;
+    const habiaPila = !!vieja;
     if (!cola.length) {
-      poner(zona, h('div', { class: 'vacio' }, h('div', { class: 'icono grande-ok' }, icono('m5 12.5 4.5 4.5L19 7.5')), h('p', {}, idUnico ? 'Guardado' : 'Todo revisado')),
+      const ok = h('div', { class: 'icono grande-ok' }, icono('m5 12.5 4.5 4.5L19 7.5'));
+      poner(zona, h('div', { class: 'vacio' }, ok, h('p', {}, idUnico ? 'Guardado' : 'Todo revisado')),
         h('a', { class: 'boton', href: idUnico ? '#/movimientos' : '#/inicio' }, 'Hecho'));
+      // B-161: la primera vez del mes que queda todo revisado, el ✓ se dibuja con su halo.
+      if (!idUnico && hechos > 0) requestAnimationFrame(() => hito('todo-revisado:' + new Date().toISOString().slice(0, 7), 'Todo revisado', ok));
       progreso.textContent = '';
       barra.hidden = true;
       return;
@@ -155,7 +164,22 @@ export async function pintar(raiz, [idUnico] = []) {
     const puedeRecordar = m.comercio && !/^(BIZUM|TRANSFERENCIA)/.test(m.comercio);
 
     const nivel = h('span', { class: 'nivel' });
+    let pintada = false;
+    let previa = null;
+    const etiquetaCat = h('span', { class: 'cat-puesta', hidden: true });
     function pintarElegida() {
+      // B-156: al cambiar de categoría, el icono de la tarjeta se llena de su color (resorte) y aparece la etiqueta.
+      if (pintada && elegida && elegida !== previa) {
+        const c = mapa.get(elegida);
+        if (c) {
+          icTarjeta.style.background = c.fondo; icTarjeta.style.color = c.tinta;
+          poner(icTarjeta, icono(c.icono));
+          animar(icTarjeta.firstChild, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { d: TIEMPOS.normal, e: 'resorte' });
+          etiquetaCat.textContent = c.nombre; etiquetaCat.style.background = c.fondo; etiquetaCat.style.color = c.tinta; etiquetaCat.hidden = false;
+          animar(etiquetaCat, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { d: TIEMPOS.normal, e: 'resorte' });
+        }
+      }
+      previa = elegida;
       const conf = elegida && elegida === g.sugerencia ? CONFIANZA[g.confianza] : null;
       nivel.textContent = conf ? conf[0] : '';
       nivel.dataset.tono = conf ? conf[1] : '';
@@ -246,14 +270,18 @@ export async function pintar(raiz, [idUnico] = []) {
     const sug = mapa.get(g.sugerencia);
     const icTarjeta = h('span', { class: 'icono grande-cat' }, icono(sug ? sug.icono : 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01'));
     if (sug) { icTarjeta.style.background = sug.fondo; icTarjeta.style.color = sug.tinta; }
+    // B-154: la siguiente tarjeta asoma detrás (con su comercio).
+    const prox = cola[1]?.movs[0];
+    const detras = prox ? h('section', { class: 'tarjeta movimiento detras', 'aria-hidden': 'true' },
+      h('div', { class: 'cab-mov' }, h('span', { class: 'icono grande-cat' }), h('div', { class: 'txt' }, h('b', { class: 'comercio-detras' }, prox.nombre)))) : null;
     poner(zona,
-      h('div', { class: 'pila' + (cola.length > 1 ? ' con-fondo' : '') },
+      h('div', { class: 'pila' + (prox ? ' con-detras' : '') },
         h('section', { class: 'tarjeta movimiento' },
           h('div', { class: 'cab-mov' }, icTarjeta,
             h('div', { class: 'txt' },
               h('span', { class: 'sec' }, g.movs.length > 1 ? `${g.movs.length} cargos · ${g.movs[g.movs.length - 1].fecha === m.fecha ? nombreDia(m.fecha) : `del ${nombreDia(g.movs[g.movs.length - 1].fecha)} al ${nombreDia(m.fecha)}`}` : nombreDia(m.fecha)),
               h('h1', { class: 'comercio' }, m.nombre),
-              m.banco ? h('span', { class: 'cuenta-chip' }, NOMBRES_BANCO[m.banco] || m.banco) : null)),
+              m.banco ? h('span', { class: 'cuenta-chip' }, NOMBRES_BANCO[m.banco] || m.banco) : null, etiquetaCat)),
           h('span', { class: 'bruto' }, m.descripcion || m.concepto),
           // Un movimiento: su importe en grande. Varios: cada cargo con su fecha, sin sumar (problema reportado en la v2.0.0).
           g.movs.length === 1
@@ -261,7 +289,7 @@ export async function pintar(raiz, [idUnico] = []) {
             : h('div', { class: 'cargos' }, g.movs.slice(0, 6).map((x) => h('div', { class: 'linea' },
                 h('span', { class: 'sec' }, nombreDia(x.fecha)),
                 h('span', { class: 'cargo' + (x.importe > 0 ? ' ingreso' : '') }, x.importe < 0 ? euros(-x.importe) : euros(x.importe, { signo: true })))),
-              g.movs.length > 6 ? h('span', { class: 'sec' }, `y ${g.movs.length - 6} más`) : null))),
+              g.movs.length > 6 ? h('span', { class: 'sec' }, `y ${g.movs.length - 6} más`) : null)), detras),
       tarjetaDev,
       h('div', { class: 'cabecera-cat' }, h('span', { class: 'pregunta' }, '¿Qué categoría es?', nivel), h('div', { class: 'pildoras' }, botonSeparar)),
       h('div', { class: 'opciones-cat' }, chips, extra, selector),
@@ -281,7 +309,21 @@ export async function pintar(raiz, [idUnico] = []) {
       matchMedia('(min-width: 1024px)').matches ? h('p', { class: 'pie' }, 'Teclas: 1–5 categoría · O otra · Intro confirmar · S saltar') : null,
     );
     pintarElegida();
-    if (!idUnico) deslizable(zona.querySelector('.movimiento'), { derecha: aceptar, izquierda: saltar, puedeDerecha: () => !!elegida });
+    pintada = true;
+    const arriba = zona.querySelector('.pila .movimiento:not(.detras)');
+    if (!idUnico) deslizable(arriba, { derecha: aceptar, izquierda: saltar, puedeDerecha: () => !!elegida });
+    if (habiaPila) {
+      animar(arriba, [{ transform: 'translateY(12px) scale(.93)', opacity: 0.75 }, { transform: 'none', opacity: 1 }], { d: TIEMPOS.normal, e: 'resorte', relleno: 'none' });
+      if (detras) animar(detras, [{ opacity: 0 }, { opacity: 0.75 }], { d: TIEMPOS.normal, w: 80, relleno: 'none' });
+      if (salir) {
+        salir.classList.add('saliente');
+        salir.setAttribute('aria-hidden', 'true');
+        for (const e of salir.querySelectorAll('[id]')) e.removeAttribute('id');
+        for (const e of salir.querySelectorAll('.comercio')) e.className = 'comercio-detras';
+        zona.querySelector('.pila').append(salir);
+        despedir(salir, { dx: 90, dy: 0 })?.finished.then(() => salir.remove(), () => salir.remove());
+      }
+    }
   }
 
   // B-095: separar. En un grupo, cada cargo con su categoría; en un cargo, partes con importe.

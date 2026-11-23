@@ -4,6 +4,23 @@ import { setOcultos, aplicarTema, avisar } from './ui.js';
 import * as db from './db.js';
 import { VERSION } from './version.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
+import { empezarRuta, entrada, cortarAlTocar, alColocar } from './vida.js';
+import { CURVAS, menosMovimiento } from './motion.js';
+
+// B-151: la curva de resorte de motion.js, para el CSS (toque que responde).
+document.documentElement.style.setProperty('--curva-resorte', CURVAS.resorte);
+document.documentElement.style.setProperty('--curva-llegar', CURVAS.llegar);
+cortarAlTocar();
+
+// B-150: profundidad de cada ruta para saber si se va (ida), se vuelve (vuelta) o se cambia de pestaña.
+const PESTAÑAS = new Set(['inicio', 'movimientos', 'analisis', 'presupuesto', 'patrimonio']);
+const DETALLES = new Set(['movimiento', 'categoria', 'biblioteca', 'reglas', 'rutina']);
+export function profundidad(hash) {
+  const [ruta, p0] = String(hash || '').replace(/^#\//, '').split('?')[0].split('/');
+  if (!ruta || PESTAÑAS.has(ruta)) return ruta === 'analisis' && p0 && !['mes', 'semana', 'fijos'].includes(p0) ? 1 : 0;
+  if (DETALLES.has(ruta) || (ruta === 'ajustes' && p0)) return 2;
+  return 1;
+}
 
 // B-078: cada pantalla se carga al entrar en ella por primera vez.
 // v2.4 (B-121): fuera Ideas y Preguntar a la IA; Semana y Cargos fijos viven en Análisis (las rutas antiguas llevan allí).
@@ -62,10 +79,17 @@ async function navegar() {
     raiz.replaceChildren(...borrador.childNodes);
     document.body.dataset.ruta = location.hash; // pantalla colocada (lo usan las pruebas)
     if (cambio) window.scrollTo(0, 0); // al refrescar la misma pantalla se mantiene el scroll
+    // v2.8: entrada de la pantalla (solo la primera vez en la sesión y si se preparó rápido).
+    if (cambio && empezarRuta(location.hash.split('?')[0], { rapida })) requestAnimationFrame(() => entrada(raiz));
+    alColocar(); // B-153: cifras que cuentan o ruedan
   };
+  // B-150: dirección de la transición.
+  const de = profundidad(ultimaRuta);
+  const a = profundidad(location.hash);
+  document.documentElement.dataset.dir = menosMovimiento() ? 'reducir' : a > de ? 'ida' : a < de ? 'vuelta' : 'pestaña';
   // Transición suave entre pantallas donde el navegador la soporta (no al refrescar la misma).
   // Solo si la pantalla se ha preparado rápido: con muchos datos se muestra sin esperar a la animación.
-  if (cambio && rapida && ultimaRuta !== null && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (cambio && rapida && ultimaRuta !== null && document.startViewTransition) {
     const t = document.startViewTransition(colocar);
     // Si se navega muy rápido el navegador salta la animación: no es un error.
     for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch(() => {});
