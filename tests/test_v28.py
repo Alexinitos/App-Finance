@@ -146,3 +146,101 @@ def test_pila_de_revisar_y_categoria_puesta(pagina):
     assert subida
     expect(pagina.locator(".pila .saliente")).to_have_count(0, timeout=2000)  # la que se va desaparece
     assert not pagina.errores
+
+
+def test_borrar_regla_y_deshacer(pagina):
+    """B-157: la regla se va y se pliega; Deshacer la devuelve con los mismos datos."""
+    pagina.evaluate("""async () => {
+      await (await import('/js/clasificador.js')).sembrarCategorias();
+      await (await import('/js/db.js')).guardar('reglas', { id: 'u:BAR PEPE', clave: 'BAR PEPE', categoria: 'bar', origen: 'usuario', preguntar: true, importeMin: 100, importeMax: 900 });
+    }""")
+    antes = pagina.evaluate("async () => (await import('/js/db.js')).obtener('reglas', 'u:BAR PEPE')")
+    ir_a(pagina, "reglas")
+    pagina.get_by_role("button", name="Borrar regla de BAR PEPE").click()
+    expect(pagina.locator(".regla")).to_have_count(0)
+    assert pagina.evaluate("async () => (await import('/js/db.js')).obtener('reglas', 'u:BAR PEPE')") is None
+    pagina.get_by_role("button", name="Deshacer").click()
+    expect(pagina.locator(".regla")).to_have_count(1)
+    despues = pagina.evaluate("async () => (await import('/js/db.js')).obtener('reglas', 'u:BAR PEPE')")
+    for k in ("clave", "categoria", "origen", "preguntar", "importeMin", "importeMax"):
+        assert despues[k] == antes[k]
+    assert not pagina.errores
+
+
+def test_titulo_que_se_encoge(navegador, servidor):
+    ctx, p = contexto(navegador, servidor)
+    ir_a(p, "movimientos")
+    p.wait_for_timeout(100)
+    barra = p.locator(".titulo-compacto")
+    expect(barra).to_have_text("Movimientos")
+    expect(barra).not_to_have_class("titulo-compacto visible")
+    p.mouse.wheel(0, 600)
+    expect(barra).to_have_class("titulo-compacto visible")
+    p.mouse.wheel(0, -2000)
+    expect(barra).not_to_have_class("titulo-compacto visible")
+    ctx.close()
+
+
+def test_progreso_por_fichero(pagina):
+    """B-160: una línea por fichero; la importada se llena y acaba en ✓; la que no se reconoce se tacha."""
+    from ficheros import ibercaja_excel
+    pagina.evaluate("async () => (await import('/js/clasificador.js')).sembrarCategorias()")
+    ir_a(pagina, "importar")
+    pagina.set_input_files("#fichero", files=[
+        {"name": "extracto.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": ibercaja_excel()},
+        {"name": "raro.csv", "mimeType": "text/csv", "buffer": b"a,b\n1,2\n"},
+    ])
+    lineas = pagina.locator("#prog-ficheros .prog-linea")
+    expect(lineas).to_have_count(2)
+    expect(lineas.nth(0)).to_have_attribute("data-estado", "actual")
+    pagina.get_by_role("button", name="Importar").click()
+    expect(lineas.nth(0)).to_have_attribute("data-estado", "hecho")
+    expect(lineas.nth(1)).to_have_attribute("data-estado", "error")
+    assert not pagina.errores
+
+
+def test_hito_una_sola_vez(pagina):
+    """B-161: el hito se ve una vez (se guarda en ajustes.hitosVistos)."""
+    r = pagina.evaluate("""async () => {
+      const v = await import('/js/vida.js');
+      const a = await v.hito('prueba', 'Hecho');
+      const b = await v.hito('prueba', 'Hecho');
+      return { a, b, n: document.querySelectorAll('.hito').length };
+    }""")
+    assert r == {"a": True, "b": False, "n": 1}
+    expect(pagina.locator(".hito")).to_have_count(0, timeout=4000)
+
+
+def test_carga_que_respira(pagina):
+    """B-162: si los precios tardan más de 300 ms, las cifras laten; al llegar, paran."""
+    from test_v22_datos import CSV, importar_csv
+    retenidas = []
+    pagina.route("**/api/precios*", lambda ruta: retenidas.append(ruta))  # sin responder todavía
+    pagina.evaluate("async () => (await import('/js/clasificador.js')).sembrarCategorias()")
+    importar_csv(pagina, CSV)
+    pagina.get_by_role("button", name="Importar 8 movimientos").click()
+    pagina.wait_for_timeout(600)
+    ir_a(pagina, "patrimonio")
+    expect(pagina.locator(".respira").first).to_be_visible(timeout=3000)
+    for ruta in retenidas:
+        ruta.fulfill(status=200, content_type="application/json", body='{"precios":{},"errores":{}}')
+    expect(pagina.locator(".respira")).to_have_count(0, timeout=6000)
+
+
+def test_recategorizar_no_pisa_lo_confirmado(pagina):
+    """B-163: guardarSiNoCambia solo guarda lo que nadie ha cambiado desde que se leyó (la carrera del arranque)."""
+    r = pagina.evaluate("""async () => {
+      const db = await import('/js/db.js');
+      // Primero, que termine la recategorización del arranque (si no, ella misma cambia m2 y no se guarda).
+      for (let i = 0; i < 100 && !(await db.obtener('ajustes', 'recategorizado')); i++) await new Promise((ok) => setTimeout(ok, 20));
+      await db.guardar('movimientos', { id: 'm1', fecha: '2026-10-01', importe: -100, categoria: null, revisado: false }, { id: 'm2', fecha: '2026-10-02', importe: -200, categoria: null, revisado: false });
+      const leidos = await db.todos('movimientos');
+      await new Promise((ok) => setTimeout(ok, 5));
+      // Mientras tanto, el usuario confirma m1.
+      await db.guardar('movimientos', { ...leidos.find((m) => m.id === 'm1'), categoria: 'bar', revisado: true });
+      const n = await db.guardarSiNoCambia('movimientos', leidos.map((m) => ({ ...m, sugerencia: 'otros' })), new Map(leidos.map((m) => [m.id, m])));
+      return { n, m1: await db.obtener('movimientos', 'm1'), m2: await db.obtener('movimientos', 'm2') };
+    }""")
+    assert r["n"] == 1
+    assert r["m1"]["categoria"] == "bar" and r["m1"]["revisado"] is True
+    assert r["m2"]["sugerencia"] == "otros"

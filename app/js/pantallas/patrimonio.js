@@ -95,7 +95,11 @@ async function pintarInversiones(raiz, { hoy, ops, lista, total, cabecera }) {
   const primera = ops.map((o) => o.fecha).sort()[0];
   if (!pidiendo) {
     pidiendo = true;
+    // B-162: si los precios tardan más de 300 ms, las cifras que dependen de ellos laten despacio.
+    const respirar = setTimeout(() => document.querySelectorAll('#pantalla .posicion .imp, #valor-cartera, #ganancia').forEach((e) => e.classList.add('respira')), 300);
     precios.actualizar(ids, primera).then((r) => {
+      clearTimeout(respirar);
+      document.querySelectorAll('.respira').forEach((e) => e.classList.remove('respira'));
       pidiendo = false;
       if (r.actualizado && /^#\/patrimonio/.test(location.hash)) refrescar();
       else if (r.errores.general && document.body.contains(estadoPrecio)) estadoPrecio.textContent += ' · sin conexión con la fuente de precios';

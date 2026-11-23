@@ -923,3 +923,31 @@ button.fila2{width:100%;text-align:left}
 .cat-puesta{display:inline-flex;align-self:flex-start;align-items:center;height:22px;padding:0 9px;border-radius:11px;font-size:12px;font-weight:800;margin-top:4px}
 .cat-puesta[hidden]{display:none}
 .comercio-detras{display:block;font-size:22px;line-height:28px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* B-158: título que se encoge (barra de cristal arriba al bajar) */
+.titulo-compacto{position:fixed;left:0;right:0;top:0;z-index:40;height:calc(env(safe-area-inset-top) + 44px);padding:env(safe-area-inset-top) 16px 0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:var(--texto);background:var(--cristal);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-bottom:1px solid var(--cristal-borde);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .18s,transform .18s}
+.titulo-compacto.visible{opacity:1;transform:none}
+@media (prefers-reduced-transparency:reduce){.titulo-compacto{background:var(--tarjeta);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (min-width:1024px){.titulo-compacto{left:220px}}
+/* B-160: progreso por fichero al importar varios */
+.prog-ficheros{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:18px;background:var(--tarjeta);box-shadow:var(--sombra-t)}
+.prog-ficheros[hidden]{display:none}
+.prog-linea{display:grid;grid-template-columns:1fr 64px 22px;align-items:center;gap:10px;min-height:28px;font-size:14px}
+.prog-linea .nom{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog-linea[data-estado=actual] .nom{font-weight:700}
+.prog-linea[data-estado=error] .nom,.prog-linea[data-estado=saltado] .nom{color:var(--ter);text-decoration:line-through}
+.prog-barra{height:6px;border-radius:3px;background:var(--pista);overflow:hidden;display:flex}
+.prog-barra span{flex:1;background:var(--verde);transform:scaleX(0);transform-origin:left center}
+.prog-linea[data-estado=hecho] .prog-barra span{transform:none}
+.prog-ok{display:flex;color:var(--verde);opacity:0}
+.prog-ok svg{width:20px;height:20px;stroke-width:2.6}
+.prog-linea[data-estado=hecho] .prog-ok{opacity:1}
+/* B-161: hito conseguido */
+.hito{position:fixed;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 32px);top:34%;z-index:60;display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 26px;border-radius:24px;background:var(--tarjeta);box-shadow:var(--sombra);pointer-events:none;font-size:16px}
+.hito-circulo,.grande-ok{position:relative}
+.hito-circulo{width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;background:var(--verde-suave);color:var(--verde)}
+.hito-circulo svg{width:36px;height:36px;stroke-width:2.6}
+.hito-halo{position:absolute;inset:0;border-radius:50%;border:3px solid var(--verde);pointer-events:none}
+/* B-162: carga que respira (mientras llegan los precios) */
+@keyframes respira{0%,100%{opacity:1}50%{opacity:.45}}
+.respira{animation:respira 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.respira{animation:none;opacity:.6}}

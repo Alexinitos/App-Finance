@@ -1,5 +1,6 @@
 // B-014 (resto): reglas aprendidas. Categoría, rango de importe, "preguntar siempre" y borrar.
 import * as db from '../db.js';
+import { borrarFila } from '../vida.js';
 import { categorias, recategorizarPendientes } from '../clasificador.js';
 import { h, info, poner, refrescar, leerEuros } from '../ui.js';
 
@@ -29,9 +30,12 @@ export async function pintar(raiz) {
     max.addEventListener('change', rango);
     const preg = h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: !!r.preguntar, 'aria-label': `Preguntar siempre por ${r.clave}`,
       onchange: (e) => guardar({ ...r, preguntar: e.target.checked }) });
-    return h('div', { class: 'tarjeta regla' },
+    // B-157: la regla se va, se pliega y se puede deshacer.
+    return h('div', { class: 'tarjeta regla', 'data-vida-id': 'regla:' + r.id },
       h('div', { class: 'linea' }, h('b', {}, r.clave), h('button', { type: 'button', class: 'enlace peligro-txt', 'aria-label': `Borrar regla de ${r.clave}`,
-        onclick: async () => { await db.borrar('reglas', r.id); await recategorizarPendientes(); refrescar(); } }, 'Borrar')),
+        onclick: (e) => borrarFila(e.currentTarget.closest('.regla'), { texto: `Regla de ${r.clave} borrada`,
+          borrar: async () => { await db.borrar('reglas', r.id); await recategorizarPendientes(); },
+          deshacer: async () => { await db.guardar('reglas', r); await recategorizarPendientes(); } }) }, 'Borrar')),
       sel,
       h('div', { class: 'rango' }, h('span', { class: 'sec' }, 'Solo importes de'), min, h('span', { class: 'sec' }, 'a'), max, h('span', { class: 'sec' }, '€')),
       h('label', { class: 'linea' }, h('span', {}, 'Preguntar siempre'), preg),

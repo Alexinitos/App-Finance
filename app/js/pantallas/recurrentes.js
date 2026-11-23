@@ -1,5 +1,6 @@
 // B-028 / B-029: cargos fijos detectados (aprobar o descartar) y avisos.
 import * as db from '../db.js';
+import { borrarFila } from '../vida.js';
 import { categorias } from '../clasificador.js';
 import { detectar, inusuales } from '../recurrentes.js';
 import { h, info, plural, poner, refrescar, icono, euros, nombreDia, hoyISO, mapaCategorias } from '../ui.js';
@@ -78,10 +79,15 @@ export async function pintar(raiz, _params = [], { embebido = false } = {}) {
         h('button', { type: 'button', class: 'enlace fuerte', 'aria-label': `Sí, ${r.nombre} es fijo`, onclick: decidir(r, 'aprobado') }, 'Sí'))))] : null,
     h('div', { class: 'dia' }, 'Cargos fijos'),
     aprobados.length ? h('div', { class: 'lista' }, aprobados.map((r) =>
-      h('div', { class: 'fila fijo', 'data-id': r.id }, icoCat(mapa.get(r.categoria)),
+      h('div', { class: 'fila fijo', 'data-id': r.id, 'data-vida-id': 'fijo:' + r.id }, icoCat(mapa.get(r.categoria)),
         h('span', { class: 'txt' }, h('span', { class: 'nom' }, r.nombre), h('span', { class: 'sub' }, r.importe < 0 ? botonSusc(r) : null, `${PERIODO[r.periodo]} · próximo ${nombreDia(r.proxima)}`)),
         h('span', { class: 'imp' + (r.importe > 0 ? ' ingreso' : '') }, r.importe < 0 ? euros(-r.importe) : euros(r.importe, { signo: true })),
-        h('button', { type: 'button', class: 'enlace', 'aria-label': `Quitar ${r.nombre}`, onclick: decidir(r, 'descartado') }, '×'))))
+        h('button', { type: 'button', class: 'enlace', 'aria-label': `Quitar ${r.nombre}`, onclick: async (e) => {
+          const antes = await db.obtener('recurrentes', r.id);
+          borrarFila(e.currentTarget.closest('.fila'), { texto: `${r.nombre}: ya no es fijo`, // B-157
+            borrar: () => db.guardar('recurrentes', { ...(antes || {}), id: r.id, estado: 'descartado', nombre: r.nombre }),
+            deshacer: () => (antes ? db.guardar('recurrentes', antes) : db.borrar('recurrentes', r.id)) });
+        } }, '×'))))
       : h('p', { class: 'vacio' }, candidatos.length ? 'Confirma arriba los que sean fijos' : 'Aún no hay suficientes meses para detectarlos'),
   );
 }

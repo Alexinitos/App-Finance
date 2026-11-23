@@ -6,6 +6,7 @@ import { h, poner, refrescar, icono, euros, nombreDia, mapaCategorias, avisar, e
 import { NOMBRES_BANCO } from '../bancos.js';
 import { crearSubcategoria } from '../editorCategorias.js';
 import { animar, despedir, TIEMPOS } from '../motion.js';
+import { hito } from '../vida.js';
 
 const MOTIVO = {
   regla: 'Tienes una regla para este comercio', concepto: 'Por el tipo de movimiento del banco', traspaso: 'Transferencia entre tus cuentas',
@@ -144,8 +145,11 @@ export async function pintar(raiz, [idUnico] = []) {
     const salir = vieja && !vieja.style.transform ? vieja.cloneNode(true) : null;
     const habiaPila = !!vieja;
     if (!cola.length) {
-      poner(zona, h('div', { class: 'vacio' }, h('div', { class: 'icono grande-ok' }, icono('m5 12.5 4.5 4.5L19 7.5')), h('p', {}, idUnico ? 'Guardado' : 'Todo revisado')),
+      const ok = h('div', { class: 'icono grande-ok' }, icono('m5 12.5 4.5 4.5L19 7.5'));
+      poner(zona, h('div', { class: 'vacio' }, ok, h('p', {}, idUnico ? 'Guardado' : 'Todo revisado')),
         h('a', { class: 'boton', href: idUnico ? '#/movimientos' : '#/inicio' }, 'Hecho'));
+      // B-161: la primera vez del mes que queda todo revisado, el ✓ se dibuja con su halo.
+      if (!idUnico && hechos > 0) requestAnimationFrame(() => hito('todo-revisado:' + new Date().toISOString().slice(0, 7), 'Todo revisado', ok));
       progreso.textContent = '';
       barra.hidden = true;
       return;
