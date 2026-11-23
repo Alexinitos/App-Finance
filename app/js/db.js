@@ -97,6 +97,27 @@ export async function guardar(almacen, ...registros) {
   return fin(tx);
 }
 
+// Guarda solo los registros que nadie ha cambiado desde que se leyeron (mismo «actualizado»), comprobando y
+// guardando en la misma transacción. Para procesos en segundo plano (recategorizar) que no deben pisar lo que
+// el usuario acaba de confirmar. originales: Map id → registro leído. Devuelve cuántos guardó.
+export async function guardarSiNoCambia(almacen, registros, originales, clave = 'id') {
+  invalidar(almacen);
+  const bd = await abrir();
+  const tx = bd.transaction(almacen, 'readwrite');
+  const st = tx.objectStore(almacen);
+  let n = 0;
+  for (const r of registros) {
+    const pet = st.get(r[clave]);
+    pet.onsuccess = () => {
+      const ahora = pet.result;
+      const antes = originales.get(r[clave]);
+      if (ahora && antes && (ahora.actualizado || 0) === (antes.actualizado || 0)) { st.put(sello(r)); n++; }
+    };
+  }
+  await fin(tx);
+  return n;
+}
+
 export async function borrar(almacen, id) {
   invalidar(almacen, 'lapidas');
   const bd = await abrir();

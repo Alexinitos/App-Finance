@@ -113,8 +113,9 @@ export async function recategorizarPendientes() {
     const n = aplicar(m, categorizar(m, ctx));
     if (n.categoria !== m.categoria || n.sugerencia !== m.sugerencia || n.comercio !== m.comercio) cambiados.push(n);
   }
-  if (cambiados.length) await db.guardar('movimientos', ...cambiados);
-  return cambiados.length;
+  // No pisa lo que el usuario haya confirmado mientras tanto (p. ej. al arrancar la app).
+  if (cambiados.length) return db.guardarSiNoCambia('movimientos', cambiados, new Map(pendientes.map((m) => [m.id, m])));
+  return 0;
 }
 
 // Confirmación del usuario (pantalla Revisar). Con recordar, crea regla y la aplica al resto.
