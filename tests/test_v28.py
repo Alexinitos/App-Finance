@@ -244,3 +244,37 @@ def test_recategorizar_no_pisa_lo_confirmado(pagina):
     assert r["n"] == 1
     assert r["m1"]["categoria"] == "bar" and r["m1"]["revisado"] is True
     assert r["m2"]["sugerencia"] == "otros"
+
+
+def test_pantalla_lenta_sin_animar(navegador, servidor):
+    """Regla 3: si la pantalla tardó más de 100 ms en prepararse, aparece sin animar."""
+    ctx, p = contexto(navegador, servidor)
+    cdp = ctx.new_cdp_session(p)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 40})
+    ir_a(p, "analisis")
+    p.wait_for_timeout(50)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+    assert [a for a in p.evaluate(ANIMS) if "transform" in a["props"]] == []
+    ctx.close()
+
+
+def test_aceptar_tres_seguidas_rapido(pagina):
+    """B-154: aceptar 3 seguidas deprisa no deja tarjetas descolocadas ni copias que se quedan."""
+    from test_v08 import SEMBRAR
+    pagina.evaluate(SEMBRAR)
+    pagina.evaluate("""async () => { const db = await import('/js/db.js');
+      const ms = await db.todos('movimientos'); await db.guardar('movimientos', ...ms.map((m) => ({ ...m, sugerencia: 'otros' }))); }""")
+    ir_a(pagina, "revisar")
+    for _ in range(3):
+        ok = pagina.locator(".botones-revisar .boton:not(.secundario)")
+        if ok.count() and ok.is_enabled():
+            ok.click()  # confirmar
+        else:
+            pagina.get_by_role("button", name="Saltar").click()
+    pagina.wait_for_timeout(700)
+    assert pagina.locator(".pila .saliente").count() == 0
+    assert pagina.locator(".pila .movimiento:not(.detras)").count() <= 1
+    caja = pagina.locator(".pila .movimiento:not(.detras)").first.bounding_box()
+    pila = pagina.locator(".pila").bounding_box()
+    assert abs(caja["x"] - pila["x"]) < 2 and abs(caja["y"] - pila["y"]) < 2  # en su sitio, sin transform pendiente
+    assert not pagina.errores
