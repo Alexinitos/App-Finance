@@ -87,7 +87,7 @@ export async function pintar(raiz, [origen = 'inicio'] = []) {
         h('span', { class: 'sal-evol' }, linea(serie), dif == null ? null : h('span', { class: 'sec num' }, dif === 0 ? 'igual que hace un mes' : `${dif > 0 ? '▲' : '▼'} ${Math.abs(dif)} en un mes`))),
       barra),
     alerta,
-    h('section', { class: 't sal-lista', id: 'salud-componentes' }, filas),
+    h('section', { class: 't sal-lista', id: 'salud-componentes', 'data-cascada': '' }, filas),
     h('section', { class: 't sal-qps-caja', id: 'que-pasaria' }, cabPal, lista),
     h('p', { class: 'sal-calculado' }, `Calculado con ${r.usados} de ${r.de}`));
   requestAnimationFrame(() => contar(cifra, 0, r.total, { formato: (n) => String(Math.round(n)) }));

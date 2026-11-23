@@ -262,10 +262,24 @@ html.oscuro .toast{background:#2A2F37}
 .filtro-cat{display:flex;align-items:center;gap:8px}
 .filtro-cat .chip{display:flex;align-items:center;gap:6px}
 
-/* Transiciones entre pantallas */
-@media (prefers-reduced-motion:no-preference){
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
-}
+/* Transiciones entre pantallas (B-150): solo se mueve la pantalla; la barra se queda. */
+#pantalla{view-transition-name:pantalla}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+@keyframes vt-entra-dcha{from{transform:translateX(100%)}}
+@keyframes vt-sale-izq{to{transform:translateX(-30%);opacity:.55}}
+@keyframes vt-entra-izq{from{transform:translateX(-30%);opacity:.55}}
+@keyframes vt-sale-dcha{to{transform:translateX(100%)}}
+@keyframes vt-fundir-in{from{opacity:0}}
+@keyframes vt-fundir-out{to{opacity:0}}
+::view-transition-group(pantalla){animation-duration:.26s}
+html[data-dir=ida]::view-transition-new(pantalla){animation:vt-entra-dcha .26s var(--curva-llegar,ease-out) both}
+html[data-dir=ida]::view-transition-old(pantalla){animation:vt-sale-izq .26s var(--curva-llegar,ease-out) both}
+html[data-dir=vuelta]::view-transition-old(pantalla){animation:vt-sale-dcha .26s cubic-bezier(.4,0,1,1) both;z-index:1}
+html[data-dir=vuelta]::view-transition-new(pantalla){animation:vt-entra-izq .26s var(--curva-llegar,ease-out) both}
+html[data-dir=pestaña]::view-transition-new(pantalla){animation:vt-fundir-in .18s ease both}
+html[data-dir=pestaña]::view-transition-old(pantalla){animation:vt-fundir-out .18s ease both}
+html[data-dir=reducir]::view-transition-new(pantalla){animation:vt-fundir-in .12s ease both}
+html[data-dir=reducir]::view-transition-old(pantalla){animation:vt-fundir-out .12s ease both}
 /* v0.8 */
 .menu .fila{padding:8px 16px;min-height:52px}
 .menu .fila > svg:last-child{color:var(--ter);width:18px;height:18px}
@@ -890,3 +904,9 @@ html.oscuro .dieta-fila .interruptor:not(:checked){background:#3A3F48}
 .pildora-salud[hidden],.tarjeta-salud[hidden]{display:none}
 @media (max-width:359px){.pildora-salud .rot-salud{display:none}.pildora-salud{padding:0 10px}}
 button.fila2{width:100%;text-align:left}
+
+/* B-151: toque que responde (baja un 4 % y vuelve con resorte). Fuera lo que se arrastra. */
+@media (prefers-reduced-motion:no-preference){
+  :is(button,.fila2,.t a,a.t,.baldosa,.boton,.pildora-salud):not(.deslizable):not([data-arrastre]):not(.interruptor){transition:transform .26s var(--curva-resorte,ease-out)}
+  :is(button,.fila2,.t a,a.t,.baldosa,.boton,.pildora-salud):not(.deslizable):not([data-arrastre]):not(.interruptor):active{transform:scale(.96);transition:transform .14s ease-out}
+}

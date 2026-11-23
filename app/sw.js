@@ -63,6 +63,7 @@ const FILES = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'js/saldos.js',
   'js/ui.js',
   'js/version.js',
+  'js/vida.js',
   'js/xlsx.js',
   'js/zip.js'];
 self.addEventListener('install', (e) => {

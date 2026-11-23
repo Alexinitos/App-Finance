@@ -35,6 +35,7 @@ export async function pintar(raiz) {
   const barraLote = h('div', { class: 'barra-lote', hidden: true });
   let texto = '';
   const contenedor = h('div', { class: 'grupos' });
+  contenedor.dataset.cascada = ''; // v2.8 (B-152): los días y sus movimientos entran en fila
 
   const botones = FILTROS.map(([id, nombre]) => h('button', {
     type: 'button', class: 'pildora', 'aria-pressed': String(id === filtro),
