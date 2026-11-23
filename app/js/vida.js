@@ -4,16 +4,18 @@
 // 3. Un toque corta lo que esté en marcha. 4. Solo transform, opacity y trazos; la cascada, 8 elementos como mucho.
 // 5. «Reducir movimiento»: motion.js deja solo fundidos de 120 ms. Con importes ocultos no se cuenta.
 import { animar, enFila, contar, odometro, dibujar, menosMovimiento, TIEMPOS } from './motion.js';
-import { importesOcultos } from './ui.js';
+import { importesOcultos, h } from './ui.js';
 
 const vistas = new Set(); // rutas que ya han hecho su entrada en esta sesión
 let quieta = false; // la pantalla actual tardó en prepararse o ya se vio: sin entradas
+let lenta = false; // la pantalla actual tardó más de 100 ms: nada se anima
 
 // app.js la llama al colocar cada pantalla. Devuelve si hay entrada (primera vez y rápida).
 export function empezarRuta(ruta, { rapida = true } = {}) {
   const primera = !vistas.has(ruta);
   vistas.add(ruta);
   quieta = !primera || !rapida;
+  lenta = !rapida;
   return !quieta;
 }
 export const primeraVez = (ruta) => { const p = !vistas.has(ruta); vistas.add(ruta); return p; };
@@ -33,7 +35,19 @@ export function entrada(raiz, { cascada = true, retraso = 0 } = {}) {
     anims.push(...enFila(visibles, { dy: 8, w: retraso + 120, escalon: TIEMPOS.escalon }));
   }
   anims.push(...crecerBarras(raiz, retraso + 260));
+  for (const c of raiz.querySelectorAll('[data-crece]')) {
+    const o = `${c.dataset.crece} center`;
+    anims.push(animar(c, [{ transform: 'scaleX(0)', transformOrigin: o }, { transform: 'scaleX(1)', transformOrigin: o }], { d: TIEMPOS.lento, w: retraso + 300 }));
+  }
   for (const t of raiz.querySelectorAll('[data-trazo]')) anims.push(dibujar(t, { w: retraso + 120 }));
+  // B-159: anillos que se llenan y marcadores de escala que llegan con resorte.
+  for (const a of raiz.querySelectorAll('[data-anillo]')) anims.push(llenarAnillo(a, retraso + 120));
+  for (const m of raiz.querySelectorAll('[data-marcador]')) {
+    const dx = m.offsetLeft;
+    anims.push(animar(m, [{ transform: `translateX(${-dx}px)` }, { transform: 'none' }], { d: TIEMPOS.lento, w: retraso + 160, e: 'resorte' }));
+  }
+  // El punto de hoy (y lo marcado así) llega con resorte cuando el trazo acaba.
+  for (const r of raiz.querySelectorAll('[data-resorte]')) anims.push(animar(r, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { d: TIEMPOS.normal, w: retraso + 600, e: 'resorte' }));
   return anims.filter(Boolean);
 }
 
@@ -55,7 +69,7 @@ export function cifra(el, clave, valor, formato) {
   const fijo = () => { el.textContent = formato(valor); };
   if (!el || importesOcultos() || menosMovimiento()) return fijo();
   if (!antes || antes.dia !== DIA()) {
-    if (quieta) return fijo();
+    if (lenta) return fijo();
     return contar(el, 0, valor, { formato, w: 60 });
   }
   if (antes.valor === valor) return fijo();
@@ -76,4 +90,25 @@ export function cortarAlTocar() {
       try { a.finish(); } catch { /* ya terminada */ }
     }
   }, { capture: true, passive: true });
+}
+
+// Cifra viva para las pantallas: devuelve el elemento con el texto final y deja la animación en cola para
+// cuando la pantalla esté colocada (app.js llama a alColocar() cada vez que coloca, también al refrescar).
+const cola = [];
+export function numero(clave, valor, formato, atributos = {}) {
+  // El odómetro parte cada dígito en una columna de diez: la etiqueta dice la cifra de verdad.
+  const el = h('span', { class: 'num-vivo', role: 'img', 'aria-label': formato(valor), ...atributos }, formato(valor));
+  cola.push(() => cifra(el, clave, valor, formato));
+  return el;
+}
+export function alColocar() {
+  const tareas = cola.splice(0);
+  if (tareas.length) requestAnimationFrame(() => tareas.forEach((t) => t()));
+}
+
+// B-159: el arco del anillo crece desde 0 (stroke-dashoffset). También para lo que se pinta después (tarjetas).
+export function llenarAnillo(circulo, w = 0) {
+  if (quieta || !circulo) return null;
+  const largo = Number(circulo.dataset.anillo) || 0;
+  return animar(circulo, [{ strokeDashoffset: largo }, { strokeDashoffset: 0 }], { d: TIEMPOS.lento, w, e: 'llegar' });
 }

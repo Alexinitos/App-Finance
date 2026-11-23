@@ -4,6 +4,7 @@ import * as db from '../db.js';
 import { cuentas, serieMensual, progresoObjetivo, TIPOS_CUENTA } from '../patrimonio.js';
 import { cartera, evolucion, tir, flujosDe, aportacionMensual, proyeccion, mesesHasta, ESCENARIOS } from '../inversiones.js';
 import * as precios from '../precios.js';
+import { numero } from '../vida.js';
 import { h, poner, refrescar, icono, euros, eurosRedondo, nombreDia, hoyISO, leerEuros, MESES_LARGOS, enfocarSiTeclado, plural, info } from '../ui.js';
 
 const ICONO = {
@@ -74,7 +75,7 @@ export async function pintar(raiz, params = []) {
 
 async function pintarInversiones(raiz, { hoy, ops, lista, total, cabecera }) {
   if (!ops.length) {
-    return poner(raiz, cabecera, h('span', { class: 'cifra-mes', id: 'total-patrimonio' }, eurosRedondo(total)),
+    return poner(raiz, cabecera, h('span', { class: 'cifra-mes', id: 'total-patrimonio' }, numero('patrimonio', Math.round(total / 100), (x) => eurosRedondo(Math.round(x) * 100))),
       h('section', { class: 'tarjeta' }, h('h2', {}, 'Aún no hay inversiones'), h('p', { class: 'sec' }, 'Importa la exportación de transacciones de Trade Republic (.csv) para ver tu cartera.'),
         h('a', { class: 'boton', href: '#/importar' }, 'Importar')));
   }
@@ -108,7 +109,7 @@ async function pintarInversiones(raiz, { hoy, ops, lista, total, cabecera }) {
   poner(raiz,
     cabecera,
     h('section', { class: 'mes-cifra' },
-      h('span', { class: 'cifra-mes', id: 'total-patrimonio' }, eurosRedondo(total)),
+      h('span', { class: 'cifra-mes', id: 'total-patrimonio' }, numero('patrimonio', Math.round(total / 100), (x) => eurosRedondo(Math.round(x) * 100))),
       h('span', { class: 'sec' }, 'Cartera ', h('b', { class: 'texto', id: 'valor-cartera' }, eurosRedondo(c.valor)), ' · ',
         h('b', { class: c.ganancia >= 0 ? 'ingreso' : 'rojo', id: 'ganancia' }, `${c.ganancia >= 0 ? '+' : '−'}${eurosRedondo(Math.abs(c.ganancia))} (${pct(c.rentabilidad)})`))),
     ev.length > 1 ? h('section', { class: 'tarjeta' },
@@ -234,7 +235,7 @@ async function pintarCuentas(raiz, { hoy, lista, total, cabecera, rangoParam }) 
   poner(raiz,
     cabecera,
     h('section', { class: 'mes-cifra' },
-      h('span', { class: 'cifra-mes', id: 'total-patrimonio' }, eurosRedondo(total)),
+      h('span', { class: 'cifra-mes', id: 'total-patrimonio' }, numero('patrimonio', Math.round(total / 100), (x) => eurosRedondo(Math.round(x) * 100))),
       puntos.length > 1 ? h('span', { class: cambio >= 0 ? 'ingreso' : 'rojo' }, `${cambio >= 0 ? '+' : '−'}${eurosRedondo(Math.abs(cambio))} este mes`) : null),
     lista.length ? h('section', { class: 'tarjeta' }, grafica(puntos.map((p) => ({ a: p.total })), `Evolución del patrimonio: de ${eurosRedondo(puntos[0].total)} a ${eurosRedondo(puntos[puntos.length - 1].total)}`),
       h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Periodo' },

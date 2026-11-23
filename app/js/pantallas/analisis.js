@@ -10,6 +10,7 @@ import { tasaAhorro } from '../analisis.js';
 import { frenteAMeses, cuandoGastas, tuCesta, comprometido, dietasPorCobrar, mesesCaros, porCuenta, llamaLaAtencion, mensual } from '../perspectivas.js';
 import { cuentas } from '../patrimonio.js';
 import { tonosDe } from '../categorias.js';
+import { llenarAnillo } from '../vida.js';
 import { NOMBRES_BANCO } from '../bancos.js';
 import { h, poner, icono, eurosRedondo, hoyISO, MESES_LARGOS, chipCat, barraFina, etq, segmentado, plural, nombreDia, anillo, refrescar } from '../ui.js';
 
@@ -155,6 +156,7 @@ export async function pintar(raiz, [vista = 'mes', ...resto] = []) {
           r.dif == null ? null : h('span', { class: 'sec num' }, r.dif === 0 ? `Igual que en ${mesAntes}` : `${r.dif > 0 ? '▲' : '▼'} ${Math.abs(r.dif)} desde ${mesAntes}`)), icono(SIGUE));
     }
     tarjetaSalud.hidden = false;
+    llenarAnillo(tarjetaSalud.querySelector('[data-anillo]')); // B-159 (la tarjeta llega después de la entrada)
   }).catch(() => {}), 0); // después de colocar la pantalla
 
   poner(raiz, cab, seg, tarjetaSalud, fin, frente, ahorro, atencion, etq('Todos los análisis'), todos);

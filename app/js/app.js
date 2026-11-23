@@ -4,7 +4,7 @@ import { setOcultos, aplicarTema, avisar } from './ui.js';
 import * as db from './db.js';
 import { VERSION } from './version.js';
 import { sembrarCategorias, recategorizarPendientes } from './clasificador.js';
-import { empezarRuta, entrada, cortarAlTocar } from './vida.js';
+import { empezarRuta, entrada, cortarAlTocar, alColocar } from './vida.js';
 import { CURVAS, menosMovimiento } from './motion.js';
 
 // B-151: la curva de resorte de motion.js, para el CSS (toque que responde).
@@ -81,6 +81,7 @@ async function navegar() {
     if (cambio) window.scrollTo(0, 0); // al refrescar la misma pantalla se mantiene el scroll
     // v2.8: entrada de la pantalla (solo la primera vez en la sesión y si se preparó rápido).
     if (cambio && empezarRuta(location.hash.split('?')[0], { rapida })) requestAnimationFrame(() => entrada(raiz));
+    alColocar(); // B-153: cifras que cuentan o ruedan
   };
   // B-150: dirección de la transición.
   const de = profundidad(ultimaRuta);

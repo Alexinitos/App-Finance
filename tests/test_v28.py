@@ -84,3 +84,43 @@ def test_un_toque_corta_la_entrada(navegador, servidor):
     p.mouse.up()
     assert not any(a["estado"] == "running" for a in p.evaluate(ANIMS))
     ctx.close()
+
+
+def test_cifra_que_cambia(navegador, servidor):
+    """B-153: la primera vez del día cuenta desde 0; después, quieta si no cambió y odómetro si cambió."""
+    ctx, p = contexto(navegador, servidor)
+    ir_a(p, "presupuesto")
+    p.evaluate("async () => (await import('/js/db.js')).guardar('presupuestos', { id: 'g:comida', importe: 50000 })")
+    ir_a(p, "inicio")
+    ir_a(p, "presupuesto")
+    p.wait_for_timeout(700)
+    pg = p.locator("#por-gastar .num-vivo")
+    texto = pg.get_attribute("aria-label")
+    # Cambia el presupuesto: ruedan los dígitos (odómetro) y la etiqueta dice la cifra nueva.
+    p.evaluate("async () => { await (await import('/js/db.js')).guardar('presupuestos', { id: 'g:comida', importe: 90000 }); (await import('/js/ui.js')).refrescar(); }")
+    p.wait_for_function("(t) => document.querySelector('#por-gastar .num-vivo')?.getAttribute('aria-label') !== t", arg=texto)
+    p.wait_for_timeout(100)
+    assert p.locator("#por-gastar .odo").count() == 1
+    nuevo = p.locator("#por-gastar .num-vivo").get_attribute("aria-label")
+    assert nuevo != texto
+    # Misma cifra otra vez: quieta (sin odómetro ni recuento).
+    ir_a(p, "inicio")
+    ir_a(p, "presupuesto")
+    p.wait_for_timeout(100)
+    assert p.locator("#por-gastar .odo").count() == 0
+    assert p.locator("#por-gastar .num-vivo").inner_text() == nuevo
+    assert not p.errores
+    ctx.close()
+
+
+def test_anillo_y_marcador(navegador, servidor):
+    ctx, p = contexto(navegador, servidor)
+    ir_a(p, "salud/inicio")
+    p.wait_for_timeout(30)
+    props = p.evaluate("""() => document.getAnimations().map((a) => [a.effect?.target?.dataset ? Object.keys(a.effect.target.dataset).join(',') : '', a.effect.getKeyframes()[0]])""")
+    if p.locator("#salud-sin-datos").count():
+        pytest.skip("los datos de ejemplo no tienen 3 meses cerrados")
+    assert any("marcador" in k for k, _ in props)
+    if p.locator(".sal-evol path").count():  # la línea solo existe con 2 o más meses calculados
+        assert any("trazo" in k for k, _ in props)
+    ctx.close()

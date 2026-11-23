@@ -910,3 +910,9 @@ button.fila2{width:100%;text-align:left}
   :is(button,.fila2,.t a,a.t,.baldosa,.boton,.pildora-salud):not(.deslizable):not([data-arrastre]):not(.interruptor){transition:transform .26s var(--curva-resorte,ease-out)}
   :is(button,.fila2,.t a,a.t,.baldosa,.boton,.pildora-salud):not(.deslizable):not([data-arrastre]):not(.interruptor):active{transform:scale(.96);transition:transform .14s ease-out}
 }
+/* B-153: odómetro (motion.js): cada dígito es una tira que rueda dentro de una ventana de 1 em */
+.odo{display:inline-flex;align-items:flex-start}
+.odo-col{display:inline-block;height:1em;line-height:1em;overflow:hidden}
+.odo-tira{display:flex;flex-direction:column}
+.odo-tira b{display:block;height:1em;line-height:1em;font-weight:inherit}
+[data-resorte]{transform-box:fill-box;transform-origin:center}

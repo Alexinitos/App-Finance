@@ -7,6 +7,7 @@ import { totales, rangoMes, mesRelativo, presupuestoGrupos, porGrupo, dietasPend
 import { estado as estadoRecurrentes } from './recurrentes.js';
 import { mensual } from '../perspectivas.js';
 import { tonosDe } from '../categorias.js';
+import { numero } from '../vida.js';
 import { h, refrescar, poner, icono, euros, eurosRedondo, avisar, hoyISO, MESES_LARGOS, leerEuros, chipCat, barraFina, etq, abrirHoja, plural } from '../ui.js';
 
 const MESES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
@@ -129,7 +130,7 @@ export async function pintar(raiz, [mesParam] = []) {
     pg.gasto
       ? h('section', { class: 'destacado medio' },
         h('span', { class: 'rotulo' }, `${porGastar >= 0 ? 'Por gastar' : 'Te has pasado'} en ${MESES_LARGOS[m - 1].toLowerCase()}${a !== Number(hoy.slice(0, 4)) ? ' ' + a : ''}`),
-        h('span', { class: 'cifra num' + (porGastar < 0 ? ' rojo' : ''), id: 'por-gastar' }, eurosRedondo(Math.abs(porGastar)).replace(/\s?€$/, ''), h('small', {}, ' €')),
+        h('span', { class: 'cifra num' + (porGastar < 0 ? ' rojo' : ''), id: 'por-gastar' }, numero('por-gastar:' + mes, Math.round(Math.abs(porGastar) / 100), (n) => eurosRedondo(Math.round(n) * 100).replace(/\s?€$/, '')), h('small', {}, ' €')),
         pasados ? h('span', { class: 'detalle' }, h('b', { class: 'rojo' }, plural(pasados, 'grupo pasado', 'grupos pasados'))) : null)
       : h('section', { class: 't t-pad' }, h('h2', {}, 'Crea tu presupuesto'), h('p', { class: 'sec' }, 'Te pregunto lo justo y lo relleno con tus medias.'),
         h('a', { class: 'boton sec-boton', href: '#/asistente/presupuesto', id: 'abrir-asistente' }, 'Crea tu primer presupuesto')),
