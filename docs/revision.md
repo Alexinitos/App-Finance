@@ -186,3 +186,19 @@ Pendiente o a vigilar:
 - Barrido de 20 pantallas a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
 - Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.8.0`, con `vida.js`).
 - Vídeo de Inicio, Revisar y Salud (18 s, datos de ejemplo) enviado en la conversación; no se sube al repositorio.
+
+# Revisión v2.9.0 (25-11-2026) — tu año
+- Hechos B-040 (resumen del año), B-039 (subida de tus fijos, sin IPC), B-082 (Inicio configurable) y B-041 (tickets y facturas). Detalle en `docs/plan_v2.9.md`.
+- 166 pruebas automáticas en verde (+8 en `test_v29.py`; 2 omitidas, las de datos reales en local) y la de rendimiento. Cubren:
+  - el resumen con dos años inventados: mes más caro solo entre meses cerrados, sin comparar con un año sin datos;
+  - la subida de los fijos (alquiler y Netflix suben, el teléfono igual) y nada si no hay un año de historia;
+  - Inicio: ocultas por defecto las tarjetas nuevas, ordenar, ocultar la semana y la píldora;
+  - tickets: foto reducida a JPEG, PDF, un .txt rechazado, clip en la lista, borrar con Deshacer y vuelta en la copia;
+  - migración del esquema 5 al 6 con datos.
+- Hallazgo corregido: con la hora fija de las pruebas, un adjunto devuelto con Deshacer tenía la misma marca de tiempo que su lápida y la copia lo descartaba. En uso real el reloj avanza; las pruebas usan ahora la hora del sistema que avanza.
+- Hallazgo corregido: a 320 px, Ajustes › Inicio cortaba los nombres; ahora las filas son más compactas y sin subtítulo por debajo de 360 px.
+- Ajuste: una base abierta en otra pestaña con la versión anterior cede la conexión cuando esta sube el esquema (antes la subida podía quedarse esperando).
+- Rendimiento con CPU×4 y 3 años: arranque 173–225 ms · Análisis 160–179 ms · Aprendizaje 194–253 ms · Salud 155–158 ms · Tu año 122 ms.
+- Barrido de 22 pantallas (nuevas: Tu año y Ajustes › Inicio) a 320, 390 y 1.280 px, claro y oscuro: sin errores ni desbordes.
+- Sin conexión: prueba del service worker con las cabeceras reales en verde (`finanzas-v2.9.0`, con los 4 ficheros nuevos).
+- Diseño: sin ronda en el lienzo (las pantallas siguen las piezas del estilo v2.4). Si quieres retocarlas, se hace en la conversación de diseño.

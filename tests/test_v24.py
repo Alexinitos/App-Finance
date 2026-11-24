@@ -226,7 +226,7 @@ def test_barrido_sin_desbordes(navegador, servidor, ancho, tema):
     p.on("pageerror", lambda e: errores.append(str(e)))
     p.goto(servidor + "/index.html")
     p.evaluate("async () => { const e = await import('/js/ejemplo.js'); await e.cargarEjemplo(); const db = await import('/js/db.js'); await db.guardar('ajustes', { clave: 'bienvenidaVista', valor: true }); }")
-    for ruta in ["inicio", "movimientos", "revisar", "analisis", "analisis/semana", "analisis/fijos", "presupuesto", "patrimonio", "ajustes", "categorias", "movimiento/ej0"]:
+    for ruta in ["inicio", "movimientos", "revisar", "analisis", "analisis/semana", "analisis/fijos", "presupuesto", "patrimonio", "ajustes", "categorias", "movimiento/ej0", "analisis/ano", "ajustes/inicio"]:
         ir_a(p, ruta)
         fuera = p.evaluate("""() => [...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect();
           return r.width && r.right > innerWidth + 1 && !e.closest('.pildoras, .seg, .tira-dias, .chips'); }).map((e) => e.className).slice(0, 3)""")

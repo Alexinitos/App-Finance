@@ -34,7 +34,7 @@ def test_presupuesto_de_rendimiento(navegador, servidor):
     p.evaluate(GENERAR, 3 * 365 * 6)
     cdp = ctx.new_cdp_session(p)
     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
-    arranques, pesadas, aprendizaje, salud = [], [], [], []
+    arranques, pesadas, aprendizaje, salud, ano = [], [], [], [], []
     for _ in range(3):
         t = time.perf_counter()
         p.goto(servidor + "/index.html#/inicio")
@@ -52,7 +52,11 @@ def test_presupuesto_de_rendimiento(navegador, servidor):
         p.goto(servidor + "/index.html#/salud")
         p.locator('body[data-ruta="#/salud"]').wait_for(state="attached")
         salud.append((time.perf_counter() - t) * 1000)
-    a, b, c, d = statistics.median(arranques), statistics.median(pesadas), statistics.median(aprendizaje), statistics.median(salud)
-    print(f"\nArranque {a:.0f} ms (≤ {ARRANQUE_MS}) · Análisis {b:.0f} ms (≤ {PESADA_MS}) · Aprendizaje {c:.0f} ms (≤ {PESADA_MS}) · Salud {d:.0f} ms (≤ {PESADA_MS})")
+        t = time.perf_counter()
+        p.goto(servidor + "/index.html#/analisis/ano")
+        p.locator('body[data-ruta="#/analisis/ano"]').wait_for(state="attached")
+        ano.append((time.perf_counter() - t) * 1000)
+    a, b, c, d, e = statistics.median(arranques), statistics.median(pesadas), statistics.median(aprendizaje), statistics.median(salud), statistics.median(ano)
+    print(f"\nArranque {a:.0f} ms (≤ {ARRANQUE_MS}) · Análisis {b:.0f} ms (≤ {PESADA_MS}) · Aprendizaje {c:.0f} ms (≤ {PESADA_MS}) · Salud {d:.0f} ms (≤ {PESADA_MS}) · Tu año {e:.0f} ms (≤ {PESADA_MS})")
     ctx.close()
-    assert a <= ARRANQUE_MS and b <= PESADA_MS and c <= PESADA_MS and d <= PESADA_MS
+    assert a <= ARRANQUE_MS and b <= PESADA_MS and c <= PESADA_MS and d <= PESADA_MS and e <= PESADA_MS
