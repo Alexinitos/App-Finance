@@ -194,7 +194,7 @@ def test_migracion_esquema_4_a_5_conserva_datos(navegador, servidor):
       const bd = await db.abrir();
       return { v: bd.version, ops: bd.objectStoreNames.contains('operaciones'), precios: bd.objectStoreNames.contains('precios'), mov: (await db.obtener('movimientos', 'viejo'))?.importe };
     }""")
-    assert r == {"v": 5, "ops": True, "precios": True, "mov": -100}
+    assert r == {"v": 6, "ops": True, "precios": True, "mov": -100}
     ctx.close()
 
 
