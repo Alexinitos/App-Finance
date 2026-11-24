@@ -11,6 +11,7 @@ import { acumuladoMes, equilibrio, semanaDe } from '../perspectivas.js';
 import { numero } from '../vida.js';
 import { h, poner, refrescar, icono, ICONOS, eurosRedondo, hoyISO, MESES_LARGOS, setOcultos, importesOcultos, chipCat, graficaRitmo, plural } from '../ui.js';
 import { VERSION } from '../version.js';
+import { leer as leerInicio } from '../inicioConfig.js';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -85,6 +86,35 @@ export async function pintar(raiz) {
     h('span', { class: 'dias', role: 'img', 'aria-label': sem.porDia.map((v, i) => `${DIAS[i]}: ${v === null ? 'aún no' : eurosRedondo(v)}`).join(', ') },
       sem.porDia.map((v, i) => { const b = h('i'); b.style.height = (v === null ? 4 : Math.max(4, Math.round((v / maxDia) * 34))) + 'px'; return h('span', { class: i === dow ? 'hoy' : '' }, b, LETRAS[i]); })));
 
+  // B-082: próximos cargos fijos (7 días) y patrimonio, si los eliges en Ajustes › Inicio.
+  const cfg = await leerInicio();
+  const visible = (id) => !cfg.ocultas.includes(id);
+  let proximos = null;
+  if (visible('proximos')) {
+    const hasta = new Date(Date.parse(hoy + 'T12:00:00Z') + 7 * 86400000).toISOString().slice(0, 10);
+    const lista = rec.aprobados.filter((r) => r.importe < 0 && r.proxima >= hoy && r.proxima <= hasta).sort((a, b) => (a.proxima > b.proxima ? 1 : -1));
+    proximos = h('a', { class: 't t-pad proximos', href: '#/analisis/fijos', id: 'tarjeta-proximos' },
+      h('div', { class: 'cab' }, h('b', {}, 'Próximos cargos'), lista.length ? h('span', { class: 'sec pequeno-txt' }, eurosRedondo(lista.reduce((s, r) => s - r.importe, 0))) : null),
+      lista.length ? h('div', { class: 'lista-prox' }, lista.slice(0, 3).map((r) => h('div', { class: 'linea' },
+        h('span', { class: 'nom-prox' }, r.nombre), h('span', { class: 'sec' }, r.proxima === hoy ? 'hoy' : DIAS[(new Date(r.proxima + 'T12:00:00').getDay() + 6) % 7]),
+        h('b', { class: 'num' }, eurosRedondo(-r.importe)))), lista.length > 3 ? h('span', { class: 'sec pequeno-txt' }, `y ${lista.length - 3} más`) : null)
+        : h('p', { class: 'sec sin-margen' }, rec.aprobados.length ? 'Nada en los próximos 7 días.' : 'Confirma tus cargos fijos en Análisis › Fijos.'));
+  }
+  let patrimonio = null;
+  if (visible('patrimonio')) {
+    const cifraPat = h('b', { class: 'num cifra-m', id: 'patrimonio-inicio' }, '—');
+    const subPat = h('span', { class: 'sec pequeno-txt' }, '');
+    patrimonio = h('a', { class: 't t-pad patrimonio-ini', href: '#/patrimonio', id: 'tarjeta-patrimonio' },
+      h('div', { class: 'cab' }, h('b', {}, 'Patrimonio'), subPat), cifraPat);
+    setTimeout(() => import('../patrimonio.js').then((m) => m.cuentas()).then((cs) => {
+      if (!cs.length) { cifraPat.replaceWith(h('p', { class: 'sec sin-margen' }, 'Añade tus cuentas en Patrimonio.')); return; }
+      cifraPat.textContent = eurosRedondo(cs.reduce((s, c) => s + c.actual, 0));
+      subPat.textContent = plural(cs.length, 'cuenta');
+    }).catch(() => {}), 0);
+  }
+  const tarjetas = { ritmo, semana, proximos, patrimonio };
+  const medio = cfg.orden.filter((id) => id in tarjetas && visible(id)).map((id) => tarjetas[id]);
+
   // Pendientes: solo si hay algo que hacer.
   const pill = (href, color, d, texto, id) => h('a', { href, id }, chipCat({ fondo: `var(--c-${color}-f)`, tinta: `var(--c-${color}-t)` }, d, 'pp'), h('span', {}, texto));
   const pendientes = [
@@ -98,7 +128,7 @@ export async function pintar(raiz) {
     icono(importesOcultos() ? 'M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a12.6 12.6 0 0 1-2.6 3.4M6.6 7.6C4.6 9 3.2 10.9 2.5 12c1 2 4.5 6 9.5 6a9.7 9.7 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2' : 'M2.5 12C3.5 10 7 6 12 6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6s-8.5-4-9.5-6ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'));
   // B-148: píldora «Salud 74 ›» (se rellena justo después de pintar, para no frenar el arranque).
   const pildoraSalud = h('a', { class: 'pildora-salud', href: '#/salud/inicio', id: 'pildora-salud', hidden: true });
-  setTimeout(() => import('../saludDatos.js').then((m) => m.resumenSalud()).then((r) => {
+  if (visible('salud')) setTimeout(() => import('../saludDatos.js').then((m) => m.resumenSalud()).then((r) => {
     if (r.sinDatos) return;
     const punto = h('span', { class: 'sal-punto' });
     punto.style.background = { bien: 'var(--verde)', atencion: 'var(--c-ocre-t)', mal: 'var(--rojo)' }[r.nivel];
@@ -112,7 +142,7 @@ export async function pintar(raiz) {
         h('a', { class: 'boton-redondo', href: '#/ajustes', 'aria-label': 'Ajustes' }, icono('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2.5v3M12 18.5v3M4.2 5.6l2.1 2.1M17.7 16.3l2.1 2.1M2.5 12h3M18.5 12h3M4.2 18.4l2.1-2.1M17.7 7.7l2.1-2.1')))),
     (await hayEjemplo()) ? h('div', { class: 'banda-ejemplo' }, h('span', {}, 'Estás viendo datos de ejemplo'),
       h('button', { type: 'button', class: 'enlace fuerte', onclick: async () => { await borrarEjemplo(); location.hash = '#/importar'; } }, 'Borrar y empezar')) : null,
-    hero, ritmo, semana,
+    hero, medio,
     pendientes.length ? h('div', { class: 'pend' }, pendientes) : null,
     h('p', { class: 'pie' }, 'Versión ', h('span', { id: 'v' }, VERSION)),
   );

@@ -58,7 +58,7 @@ def test_atajos_de_teclado(pagina):
 def test_ajustes_menu(pagina):
     """v2.4: Ajustes en tres bloques (tus datos, seguridad, app); Ideas sale de la app (está en Bitácora)."""
     ir_a(pagina, "ajustes")
-    expect(pagina.locator(".menu .fila2")).to_have_count(11)
+    expect(pagina.locator(".menu .fila2")).to_have_count(12)  # v2.9: + Inicio (B-082)
     pagina.get_by_role("link", name="Bloqueo con PIN No").click()
     expect(pagina.get_by_role("heading", name="Seguridad")).to_be_visible()
 
