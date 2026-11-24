@@ -13,6 +13,7 @@ export async function pintar(raiz) {
   const listaCats = await categorias();
   const cats = mapaCategorias(listaCats);
   const { suscripciones } = await estadoRecurrentes();
+  const conAdjunto = await (await import('../adjuntos.js')).movimientosConAdjunto(await db.todos('movimientos')); // B-041
   // v2.4: filtros que solo salen si hay algo (al momento, empresa, suscripciones).
   FILTROS = [
     ['todos', 'Todos', () => true],
@@ -87,7 +88,7 @@ export async function pintar(raiz) {
         fila.prepend(h('span', { class: 'marca-sel' + (marcado ? ' si' : ''), 'aria-hidden': 'true' }, marcado ? icono('m5 12.5 4.5 4.5L19 7.5') : null));
         bloque.append(h('button', { type: 'button', class: 'sel-fila', 'aria-pressed': String(marcado), 'aria-label': `Seleccionar ${m.nombre || m.descripcion}`,
           onclick: () => { if (seleccion.has(m.id)) seleccion.delete(m.id); else seleccion.add(m.id); render(); } }, fila));
-      } else bloque.append(filaMovimiento(m, cats, { suscripciones }));
+      } else bloque.append(filaMovimiento(m, cats, { suscripciones, adjuntos: conAdjunto }));
       if (m.importe < 0) {
         totalDia.dataset.gasto = String(Number(totalDia.dataset.gasto) - m.importe);
         totalDia.textContent = euros(Number(totalDia.dataset.gasto));

@@ -119,6 +119,29 @@ export async function pintar(raiz, [seccionParam] = []) {
       h('p', { class: ultimaCopia ? 'sec' : 'aviso' }, ultimaCopia ? `Última copia: ${nombreDia(ultimaCopia)}` : 'Aún no has hecho ninguna copia',
         info('Se cifra con tu contraseña. Guárdala en Archivos o iCloud; sin la contraseña no se puede abrir. Te lo recordamos cada 7 días y tras importar.')),
       zonaCopia]],
+    // B-082: qué tarjetas salen en Inicio y en qué orden.
+    inicio: ['Inicio', async () => {
+      const ic = await import('../inicioConfig.js');
+      const cfg = await ic.leer();
+      const cambiar = async (nuevo) => { await ic.guardar(nuevo); refrescar(); };
+      const porId = new Map(ic.TARJETAS.map((t) => [t.id, t]));
+      const medio = cfg.orden.filter((id) => id !== 'salud');
+      const base = { ...cfg, orden: [...medio, 'salud'] };
+      const fila = (id, i) => {
+        const t = porId.get(id);
+        const vis = !cfg.ocultas.includes(id);
+        return h('div', { class: 'fila2', 'data-tarjeta': id },
+          h('input', { type: 'checkbox', role: 'switch', class: 'interruptor', checked: vis, 'aria-label': `Mostrar ${t.nombre}`, onchange: (e) => cambiar(ic.alternar(cfg, id, e.target.checked)) }),
+          h('span', { class: 'txt' }, h('span', { class: 'nom' }, t.nombre), h('span', { class: 'sub' }, t.sub)),
+          i === undefined ? null : h('span', { class: 'botones-orden' },
+            h('button', { type: 'button', class: 'boton-icono', 'aria-label': `Subir ${t.nombre}`, disabled: i === 0, onclick: () => cambiar(ic.mover(base, id, -1)) }, icono('M6 15l6-6 6 6')),
+            h('button', { type: 'button', class: 'boton-icono', 'aria-label': `Bajar ${t.nombre}`, disabled: i === medio.length - 1, onclick: () => cambiar(ic.mover(base, id, 1)) }, icono('M6 9l6 6 6-6'))));
+      };
+      return [
+        h('div', { class: 'orden-inicio' }, medio.map((id, i) => fila(id, i)), fila('salud')),
+        h('p', { class: 'pie izq' }, '«Te quedan» va siempre arriba, y lo pendiente (revisar, importar, copia) abajo cuando haya algo.'),
+      ];
+    }],
     apariencia: ['Apariencia', () => [h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Tema' }, botonesTema)]],
     seguridad: ['Seguridad', () => [
       h('div', { class: 'fila' }, h('span', { class: 'txt' }, h('span', { class: 'nom' }, 'PIN'), h('span', { class: 'sub' }, pin ? 'Activado' : 'Desactivado')),
@@ -173,6 +196,7 @@ export async function pintar(raiz, [seccionParam] = []) {
       op('#/ajustes/seguridad', 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', 'azul', 'Bloqueo con PIN', pin ? 'Sí' : 'No')),
     etq('App'),
     h('div', { class: 't menu' },
+      op('#/ajustes/inicio', 'M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z', 'morado', 'Inicio'),
       op('#/ajustes/apariencia', 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z', 'morado', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema]),
       op('#/ajustes/almacenamiento', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', 'gris', 'Almacenamiento', uso ? Math.ceil(uso.usage / 1024 / 102.4) / 10 + ' MB' : ''),
       op('#/bienvenida', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16v-4M12 8h.01', 'gris', 'Ver la bienvenida')),

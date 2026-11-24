@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { VERSION } from './version.js';
 
-const TAMANO_MAX = 50 * 1024 * 1024;
+const TAMANO_MAX = 300 * 1024 * 1024; // v2.9: las copias llevan las fotos de tickets y facturas
 
 const ITER = 310000;
 const b64 = (u8) => btoa(String.fromCharCode(...u8));

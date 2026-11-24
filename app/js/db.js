@@ -1,7 +1,7 @@
 // Capa de datos. Interfaz pequeña e independiente del motor (hoy IndexedDB).
 
 const NOMBRE = 'finanzas';
-const VERSION_BD = 5;
+const VERSION_BD = 6;
 export const ESQUEMA = VERSION_BD; // número de esquema de las copias
 export const ALMACENES = {
   cuentas: { keyPath: 'id' },
@@ -23,7 +23,11 @@ export const ALMACENES = {
   // v2.2 (esquema 5): inversiones (operaciones de compra y venta) y precios guardados de cada activo
   operaciones: { keyPath: 'id', indices: { isin: 'isin', lote: 'lote' } },
   precios: { keyPath: 'id' },
+  // v2.9 (esquema 6, B-041): fotos de tickets y facturas (PDF) de cada movimiento, como data URL
+  adjuntos: { keyPath: 'id', indices: { movimiento: 'movimiento' } },
 };
+// Almacenes pesados: no se guardan en la caché de lecturas.
+const SIN_CACHE = new Set(['adjuntos']);
 
 let conexion = null;
 
@@ -39,7 +43,12 @@ export function abrir() {
         for (const [ind, ruta] of Object.entries(def.indices || {})) al.createIndex(ind, ruta);
       }
     };
-    pet.onsuccess = () => { conexion = pet.result; ok(conexion); };
+    pet.onsuccess = () => {
+      conexion = pet.result;
+      // Otra pestaña con una versión nueva de la app sube el esquema: esta cede la conexión.
+      conexion.onversionchange = () => { conexion.close(); conexion = null; };
+      ok(conexion);
+    };
     pet.onerror = () => mal(pet.error);
   });
 }
@@ -72,12 +81,24 @@ export async function todos(almacen, indice, valor) {
     const bd = await abrir();
     return prom(bd.transaction(almacen).objectStore(almacen).index(indice).getAll(valor));
   }
+  if (SIN_CACHE.has(almacen)) return abrir().then((bd) => prom(bd.transaction(almacen).objectStore(almacen).getAll()));
   if (!cache.has(almacen)) {
     const p = abrir().then((bd) => prom(bd.transaction(almacen).objectStore(almacen).getAll()));
     cache.set(almacen, p);
     p.catch(() => cache.delete(almacen));
   }
   return (await cache.get(almacen)).slice();
+}
+
+// Valores distintos de un índice, sin leer los registros (p. ej. qué movimientos tienen adjuntos).
+export async function clavesIndice(almacen, indice) {
+  const bd = await abrir();
+  return new Promise((ok, mal) => {
+    const vistos = new Set();
+    const pet = bd.transaction(almacen).objectStore(almacen).index(indice).openKeyCursor(null, 'nextunique');
+    pet.onsuccess = () => { const c = pet.result; if (!c) return ok(vistos); vistos.add(c.key); c.continue(); };
+    pet.onerror = () => mal(pet.error);
+  });
 }
 
 export async function contar(almacen) {

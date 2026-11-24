@@ -24,11 +24,12 @@ export async function pintar(raiz, [vista = 'mes', ...resto] = []) {
   const seg = segmentado([['mes', 'Mes'], ['semana', 'Semana'], ['fijos', 'Fijos']], ['mes', 'semana', 'fijos'].includes(vista) ? vista : null,
     (v) => { location.hash = v === 'mes' ? '#/analisis' : `#/analisis/${v}`; }, { etiqueta: 'Vista de Análisis' });
   // Sub-pantallas de siempre, dentro de la pestaña (sin su cabecera propia).
-  if (vista === 'semana' || vista === 'fijos' || vista === 'todos' || vista === 'dietas') {
+  if (vista === 'semana' || vista === 'fijos' || vista === 'todos' || vista === 'dietas' || vista === 'ano') {
     const caja = h('div', { class: 'zona' });
     if (vista === 'semana') await (await import('./semana.js')).pintar(caja, resto);
     else if (vista === 'fijos') await pintarFijos(caja);
     else if (vista === 'dietas') await pintarDietas(caja);
+    else if (vista === 'ano') await (await import('./ano.js')).pintar(caja, resto);
     else {
       const mesTodos = /^\d{4}-\d{2}$/.test(resto[0] || '') ? resto : [];
       await (await import('./analisisTodos.js')).pintar(caja, mesTodos);
@@ -40,7 +41,7 @@ export async function pintar(raiz, [vista = 'mes', ...resto] = []) {
     }
     for (const x of caja.querySelectorAll(':scope > a.enlace:first-child')) x.remove();
     if (vista === 'semana') caja.querySelector(':scope > .cabecera h1, :scope > h1')?.classList.add('titulo-pequeno');
-    return poner(raiz, cab, vista === 'todos' || vista === 'dietas' ? h('a', { class: 'enlace', href: '#/analisis' }, '‹ Mes') : seg, caja);
+    return poner(raiz, cab, vista === 'todos' || vista === 'dietas' || vista === 'ano' ? h('a', { class: 'enlace', href: '#/analisis' }, '‹ Mes') : seg, caja);
   }
 
   const hoy = hoyISO();
@@ -131,6 +132,7 @@ export async function pintar(raiz, [vista = 'mes', ...resto] = []) {
   const cuentasMes = porCuenta(movs, tipos, hoy);
   const fila = (href, color, d, nom, sub) => h('a', { class: 'fila2', href }, chipCat(tono(color), d, 'p'), h('span', { class: 'txt' }, h('span', { class: 'nom' }, nom), sub ? h('span', { class: 'sub' }, sub) : null), icono(SIGUE));
   const todos = h('section', { class: 't', id: 'todos-analisis' },
+    fila('#/analisis/ano', 'verde', 'M7 3v3M17 3v3M4 8h16M5 5h14v15H5zM9 13h6M9 17h3', `Tu año ${hoy.slice(0, 4)}`, 'Resumen y lo que ha subido'),
     fila('#/analisis/todos/hormiga', 'naranja', 'M7 3h10l-1 7a4 4 0 0 1-8 0L7 3ZM12 14v7M8.5 21h7', 'Gasto hormiga', 'Cafés, máquinas y pequeños'),
     fila('#/analisis/todos/top', 'gris', 'M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9 20v-5h6v5', 'Dónde más gastas', 'Comercios del mes'),
     fila('#/analisis/dietas', 'ocre', 'M4 8h16v11H4zM9 8V5h6v3', 'Dietas por cobrar', todo.dietas?.total ? `${eurosRedondo(todo.dietas.total)} en camino` : 'Nada pendiente'),

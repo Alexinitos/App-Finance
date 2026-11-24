@@ -2,9 +2,11 @@
 import * as db from '../db.js';
 import { categorias, enlazarDevolucion } from '../clasificador.js';
 import { miParte, teDeben, sugerirDevolucion } from '../compartidos.js';
-import { h, refrescar, poner, icono, euros, nombreDia, mapaCategorias, leerEuros, avisar, segmentado, MESES_LARGOS } from '../ui.js';
+import { h, refrescar, poner, icono, euros, nombreDia, mapaCategorias, leerEuros, avisar, segmentado, MESES_LARGOS, abrirHoja } from '../ui.js';
 import { dietasPendientes, mesRelativo } from '../calculos.js';
 import { NOMBRES_BANCO } from '../bancos.js';
+import * as adj from '../adjuntos.js';
+import { entregar } from '../copia.js';
 
 export async function pintar(raiz, [idParam] = []) {
   const id = decodeURIComponent(idParam || '');
@@ -122,6 +124,39 @@ export async function pintar(raiz, [idParam] = []) {
         devoluciones.length ? h('div', { class: 'lista-compacta' }, devoluciones.map((d) => h('a', { class: 'linea', href: `#/movimiento/${d.id}` }, h('span', {}, d.nombre), h('span', { class: 'ingreso' }, euros(d.importe, { signo: true }))))) : null)];
   }
 
+  // B-041: tickets y facturas (fotos y PDF).
+  const adjuntos = await adj.de(m);
+  const entrada = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, hidden: true, 'aria-label': 'Elegir foto o PDF',
+    onchange: async (e) => {
+      const files = [...e.target.files].slice(0, adj.MAX_POR_MOVIMIENTO - adjuntos.length);
+      e.target.value = '';
+      let ok = 0;
+      for (const f of files) {
+        try { await db.guardar('adjuntos', await adj.preparar(f, m.id)); ok++; } catch (err) { avisar(err.message || 'No se pudo añadir'); }
+      }
+      if (ok) { avisar(ok === 1 ? 'Añadido' : `${ok} añadidos`); refrescar(); }
+    } });
+  const verAdjunto = (a) => abrirHoja((cerrar) => [
+    h('div', { class: 'cab' }, h('b', {}, a.tipo === 'pdf' ? a.nombre : 'Ticket'), h('button', { type: 'button', class: 'enlace', onclick: () => cerrar() }, 'Cerrar')),
+    a.tipo === 'imagen' ? h('img', { class: 'adjunto-grande', src: a.datos, alt: `Ticket de ${m.nombre || m.descripcion}` })
+      : h('div', { class: 'adjunto-pdf-grande' }, icono('M7 3h7l5 5v13H7zM14 3v5h5M9.5 13h5M9.5 17h5'), h('span', {}, a.nombre)),
+    h('div', { class: 'botones' },
+      h('button', { type: 'button', class: 'boton', onclick: () => entregar(adj.aFichero(a)) }, a.tipo === 'pdf' ? 'Abrir o compartir' : 'Compartir'),
+      h('button', { type: 'button', class: 'boton sec-boton peligro-txt', id: 'borrar-adjunto', onclick: async () => {
+        await db.borrar('adjuntos', a.id);
+        cerrar();
+        refrescar();
+        avisar('Borrado', { accion: 'Deshacer', alPulsar: async () => { await db.guardar('adjuntos', a); refrescar(); } });
+      } }, 'Borrar')),
+  ], { etiqueta: 'Ticket o factura' });
+  const tickets = [h('div', { class: 'dia' }, 'Tickets y facturas'),
+    h('div', { class: 'tarjeta adjuntos', id: 'adjuntos' },
+      adjuntos.map((a) => h('button', { type: 'button', class: 'miniatura' + (a.tipo === 'pdf' ? ' pdf' : ''), 'aria-label': a.tipo === 'pdf' ? `Ver ${a.nombre}` : 'Ver ticket', onclick: () => verAdjunto(a) },
+        a.tipo === 'imagen' ? h('img', { src: a.datos, alt: '' }) : [icono('M7 3h7l5 5v13H7zM14 3v5h5'), h('span', {}, 'PDF')])),
+      adjuntos.length < adj.MAX_POR_MOVIMIENTO ? h('button', { type: 'button', class: 'miniatura anadir', id: 'anadir-adjunto', 'aria-label': 'Añadir foto o PDF', onclick: () => entrada.click() },
+        icono('M12 5v14M5 12h14')) : null,
+      entrada)];
+
   // División en partes
   const partes = m.partes?.length ? m.partes.map((p) => ({ ...p })) : null;
   const zonaPartes = h('div', { class: 'zona' });
@@ -167,6 +202,7 @@ export async function pintar(raiz, [idParam] = []) {
     h('div', { class: 'dia' }, 'Nota'),
     h('div', { class: 'tarjeta' }, h('textarea', { class: 'campo area', rows: '2', placeholder: 'Ej.: cena de cumpleaños de Ana', 'aria-label': 'Nota del movimiento',
       onchange: async (e) => { await db.guardar('movimientos', { ...(await db.obtener('movimientos', m.id)), nota: e.target.value.trim() || null }); avisar('Nota guardada'); } }, m.nota || '')),
+    tickets,
     h('div', { class: 'dia' }, 'Etiquetas'),
     h('div', { class: 'tarjeta' },
       h('div', { class: 'chips' }, etiquetas.map((t) => h('button', { type: 'button', class: 'chip etiqueta', 'aria-label': `Quitar etiqueta ${t}`,
